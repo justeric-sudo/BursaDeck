@@ -1,0 +1,13 @@
+/target/
+/config/
+/cache/
+/refs/
+/generated_images/
+*.exe
+*.zip
+/ReelWatch-*.csv
+/ReelWatch-Test-*.txt
+.env
+.env.*
+*.pdb
+*.tmp
