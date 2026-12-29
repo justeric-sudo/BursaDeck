@@ -36,7 +36,7 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_dispatch' && inputs.publish) ||
-       (github.event_name == 'push' && github.event.head_commit.message == 'Release v0.2.8'))
+       (github.event_name == 'push' && github.event.head_commit.message == 'Release v0.3.0-beta.1'))
     permissions:
       contents: write
     runs-on: windows-2022
@@ -58,12 +58,12 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           $version = (cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
           $tag = "v$version"
-          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $tag -ne 'v0.2.8') { throw 'Version mismatch.' }
+          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $tag -ne 'v0.3.0-beta.1') { throw 'Version mismatch.' }
           $zip = "ReelWatch-$version-Windows-x64-Portable.zip"
           $hash = (Get-FileHash "target/dist/$zip" -Algorithm SHA256).Hash.ToLowerInvariant()
           if ((Get-Content -Raw target/dist/SHA256SUMS.txt).Trim() -cne "$hash  $zip") { throw 'ZIP checksum mismatch.' }
           $refs = gh api "repos/$env:GITHUB_REPOSITORY/git/matching-refs/tags/$tag" | ConvertFrom-Json
           if ($refs | Where-Object { $_.ref -eq "refs/tags/$tag" }) { throw 'Tag already exists.' }
-          $notes = "Portable Windows x64 build (unsigned). Extract the ZIP to a writable folder and run ReelWatch.exe. Includes clickable charts, pinned watchlist headings and stock names, crisp indicators without bloom and a guided tray restore test (Ctrl+Shift+D). Yahoo Finance quotes may be delayed. Verify the ZIP against SHA256SUMS.txt."
-          gh release create $tag "target/dist/ReelWatch-$version-Windows-x64-Portable.zip" "target/dist/SHA256SUMS.txt" --target $env:GITHUB_SHA --title "ReelWatch $version" --notes $notes
+          $notes = "Portable Windows x64 build (unsigned). Extract to a separate folder to keep v0.2.8 stable. Adds portfolio P/L, MA20/50/200 overlays, quick percentage alerts, JSON watchlist transfer, settings recovery and optional startup checks for stable releases. Yahoo Finance quotes may be delayed. Verify the ZIP against SHA256SUMS.txt."
+          gh release create $tag --prerelease "target/dist/ReelWatch-$version-Windows-x64-Portable.zip" "target/dist/SHA256SUMS.txt" --target $env:GITHUB_SHA --title "ReelWatch $version" --notes $notes
           gh release view $tag --json url,assets

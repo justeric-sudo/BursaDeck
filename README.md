@@ -1,4 +1,15 @@
-# ReelWatch 0.2.8
+# ReelWatch 0.3.0-beta.1
+
+## Testing the beta
+
+Keep v0.2.8 in its own folder. Extract this beta separately. To try existing preferences, close ReelWatch first and copy the config and cache folders into the beta folder. Older versions may discard new fields when saving.
+
+- **Portfolio** — Choose a watchlist stock, enter whole shares and average cost per share in RM, then save. Saving again replaces the position. Unrealized profit or loss uses the latest available price and excludes fees and dividends. Unpriced holdings are omitted from totals. Check quote dates and cached prices. Clear the holding before removing or changing its stock code.
+- **Details** — Switch between candlesticks, line and area by clicking the plot. Toggle MA20, MA50 and MA200 separately and hover to read the values. Each simple average uses a full window of available daily closes, including history before the displayed range.
+- **Alerts** — Select a percentage rule for quick ±3% and ±5% presets. You can still enter custom prices or percentages.
+- **Watchlist** — Export writes a timestamped JSON file with names and codes only. To merge a list, copy the exported file beside ReelWatch.exe as watchlist.json and click Import watchlist.json. Existing codes are kept. The file limit is 1 MB with up to 200 new stocks per import.
+- **Settings** — Startup checks for the latest stable release via api.github.com. Disable this in Settings or check manually. No watchlist or portfolio data is sent to GitHub. Installation is manual.
+- **Recovery** — The previous readable settings are backed up to config/settings.bak. Missing or unreadable settings are recovered from that backup when possible. Damaged files are preserved on save. Settings and backups include positions in plain text. Keep the folder private.
 
 ## Start on Windows 10 or 11 x64
 
@@ -72,7 +83,7 @@ Settings, watchlist and alert rules are stored together in config/settings.json 
 
 Built with Rust 1.92 and eframe 0.31.1. On Windows x64 with the Rust toolchain and native linker and Windows SDK rc.exe on PATH, run `cargo build --locked --release`. For Linux cross-compilation use MinGW-w64 with windres (set RC_CC=cpp if required) and add `--target x86_64-pc-windows-gnu`. The source includes Cargo.lock and dependency notices.
 
-Run `cargo test --locked` for offline tests. For the optional feed test, set QUOTES to a folder of Yahoo chart JSON responses named by symbol (e.g. 8869.KL), then run `cargo test --locked -- --include-ignored`. The suite includes 25 offline tests and one optional feed test. The UI tests render egui frames without a Windows desktop. Native Windows network, tray, notifications and GPU presentation were not exercised.
+Run `cargo test --locked` for offline tests. For the optional feed test, set QUOTES to a folder of Yahoo chart JSON responses named by symbol (e.g. 8869.KL), then run `cargo test --locked -- --include-ignored`. The suite includes 30 offline tests and one optional feed test. The UI tests render egui frames without a Windows desktop. Native Windows network, tray, notifications and GPU presentation were not exercised.
 
 ## Packaging and signing
 

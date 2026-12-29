@@ -11,6 +11,7 @@ use std::{
 mod chart;
 mod diagnostics;
 mod engine;
+mod extras;
 mod gui;
 #[cfg(windows)]
 mod net;

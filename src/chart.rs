@@ -176,3 +176,39 @@ impl<'a> Plot<'a> {
         p.circle_filled(tip, if mini { 2. } else { 3.6 }, color);
     }
 }
+
+pub const WINDOWS: [usize; 3] = [20, 50, 200];
+pub fn color(i: usize, light: bool) -> Color32 {
+    let rgb = if light {
+        [[166, 93, 0], [29, 89, 185], [131, 51, 177]]
+    } else {
+        [[250, 189, 72], [90, 173, 255], [207, 140, 255]]
+    };
+    let [r, g, b] = rgb[i];
+    Color32::from_rgb(r, g, b)
+}
+pub fn sma(history: &[f64], idx: usize, window: usize) -> Option<f64> {
+    let end = idx + 1;
+    let start = end.checked_sub(window)?;
+    Some(history.get(start..end)?.iter().sum::<f64>() / window as f64)
+}
+impl Plot<'_> {
+    pub fn averages(&mut self, enabled: [bool; 3]) -> Vec<(Color32, Vec<(usize, f64)>)> {
+        let mut series = vec![];
+        for (j, w) in WINDOWS.into_iter().enumerate() {
+            if !enabled[j] {
+                continue;
+            }
+            let mut points = vec![];
+            for k in self.start..self.q.history.len() {
+                if let Some(v) = sma(&self.q.history, k, w) {
+                    self.lo = self.lo.min(v);
+                    self.hi = self.hi.max(v);
+                    points.push((k - self.start, v));
+                }
+            }
+            series.push((color(j, self.look.light), points));
+        }
+        series
+    }
+}

@@ -83,6 +83,9 @@ pub struct Column {
 #[derive(Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Config {
+    pub positions: std::collections::BTreeMap<String, crate::extras::Position>,
+    pub averages: [bool; 3],
+    pub updates: bool,
     pub stocks: Vec<Stock>,
     #[serde(default)]
     sunway_added: bool,
@@ -118,7 +121,7 @@ impl Config {
 impl Default for Config {
     fn default() -> Self {
         Self{
-sunway_added:true,stocks:LIST.iter().map(|&(s,n)|Stock{code:s.into(),name:n.into()}).collect(),
+positions:Default::default(),averages:[false;3],updates:true,sunway_added:true,stocks:LIST.iter().map(|&(s,n)|Stock{code:s.into(),name:n.into()}).collect(),
 alerts:vec![],seconds:30,light:false,text_size:15,chart:crate::chart::Mode::Line,bold_text:false,style:0,palette:0,top:false,slow:true,minimize:true,
 cols:(0..HEAD.len()).map(|id|Column{id,width:if id==3||id==8{104.}else{86.},visible:!matches!(id,11|12)}).collect(),
 holidays:"2026-12-25 2027-01-01 2027-01-22 2027-02-01 2027-02-08 2027-02-24 2027-03-10 2027-03-11 2027-05-17 2027-05-20 2027-06-07 2027-06-08 2027-08-16 2027-08-31 2027-09-16 2027-10-28".into()
@@ -204,27 +207,34 @@ impl State {
     }
     pub fn load() -> Self {
         let mut s = Self::new();
-        if let Ok(b) = fs::read(dir().join(SETTINGS)) {
-            if let Ok(mut c) = serde_json::from_slice::<Config>(&b) {
-                c.style = c.style.min(2);
-                c.palette = c.palette.min(5);
-                if c.style != 0 {
-                    c.light = true
-                }
-                c.text_size = c.text_size.clamp(14, 18);
-                c.seconds = c.seconds.clamp(15, 3600);
-                c.alerts.retain(|a| a.kind < 4);
-                c.cols.retain(|a| a.id < HEAD.len());
-                c.stocks
-                    .retain(|a| symbol(&a.code).as_ref() == Some(&a.code));
-                let updated = c.upgrade_watchlist();
-                s.cfg = c;
-                if updated {
-                    s.save();
-                }
-            } else {
-                s.disk = "Invalid settings file. Defaults loaded.".into();
+        let path = dir().join(SETTINGS);
+        let (loaded, recovery) = crate::extras::load_settings(&path);
+        if let Some(mut c) = loaded {
+            c.positions
+                .retain(|code, p| p.valid() && c.stocks.iter().any(|x| x.code == *code));
+            c.style = c.style.min(2);
+            c.palette = c.palette.min(5);
+            if c.style != 0 {
+                c.light = true
             }
+            c.text_size = c.text_size.clamp(14, 18);
+            c.seconds = c.seconds.clamp(15, 3600);
+            c.alerts.retain(|a| a.kind < 4);
+            c.cols.retain(|a| a.id < HEAD.len());
+            c.stocks
+                .retain(|a| symbol(&a.code).as_ref() == Some(&a.code));
+            let updated = c.upgrade_watchlist();
+            s.cfg = c;
+            if updated || recovery {
+                s.save();
+                if recovery && s.disk.is_empty() {
+                    s.message = "Settings recovered from backup.".into();
+                }
+            }
+        } else if recovery {
+            s.disk =
+                "Settings unreadable. Using defaults. The damaged file will be preserved on save."
+                    .into();
         }
         if let Ok(b) = fs::read(dir().join(CACHE)) {
             if let Ok(v) = serde_json::from_slice::<HashMap<String, Quote>>(&b) {
@@ -244,7 +254,7 @@ impl State {
         s
     }
     pub fn save(&mut self) {
-        self.disk = if save_json(SETTINGS, &self.cfg) {
+        self.disk = if crate::extras::save_settings(&dir().join(SETTINGS), &self.cfg).is_ok() {
             String::new()
         } else {
             "Cannot save settings. Move the app to a writable folder.".into()

@@ -28,6 +28,20 @@ fn handle(h: *mut c_void) -> Result<Handle, String> {
     }
 }
 fn request(route: &str) -> Result<Vec<u8>, String> {
+    get("query2.finance.yahoo.com", route)
+}
+pub fn latest() -> Result<String, String> {
+    let bytes = get(
+        "api.github.com",
+        "/repos/justeric-sudo/ReelWatch-Rust/releases/latest",
+    )?;
+    let v: serde_json::Value = serde_json::from_slice(&bytes).map_err(|_| "Invalid release")?;
+    v["tag_name"]
+        .as_str()
+        .map(str::to_owned)
+        .ok_or("Missing version".into())
+}
+fn get(host: &str, route: &str) -> Result<Vec<u8>, String> {
     unsafe {
         let agent=wide("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36");
         let session = handle(WinHttpOpen(
@@ -38,12 +52,7 @@ fn request(route: &str) -> Result<Vec<u8>, String> {
             0,
         ))?;
         WinHttpSetTimeouts(session.0, 4000, 5000, 5000, 7000);
-        let conn = handle(WinHttpConnect(
-            session.0,
-            wide("query2.finance.yahoo.com").as_ptr(),
-            443,
-            0,
-        ))?;
+        let conn = handle(WinHttpConnect(session.0, wide(host).as_ptr(), 443, 0))?;
         let path = wide(route);
         let req = handle(WinHttpOpenRequest(
             conn.0,

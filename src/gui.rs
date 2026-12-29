@@ -125,6 +125,8 @@ fn tab(ui: &mut Ui, a: &mut usize, k: usize, label: &str) {
     ui.selectable_value(a, k, RichText::new(label).strong());
 }
 struct App {
+    editor: extras::Editor,
+    updates: extras::Updates,
     logo: Option<TextureHandle>,
     diagnostics: diagnostics::Panel,
     state: Shared,
@@ -149,6 +151,8 @@ struct App {
 impl App {
     fn new(state: Shared) -> Self {
         Self {
+            editor: Default::default(),
+            updates: Default::default(),
             logo: None,
             diagnostics: Default::default(),
             state,
@@ -235,7 +239,7 @@ impl App {
         let status = market(t, &s.cfg);
         CentralPanel::default().frame(Frame::central_panel(&ctx.style()).inner_margin(18)).show(ctx,|ui|{
 ui.spacing_mut().item_spacing=vec2(9.,8.);ui.spacing_mut().button_padding=vec2(11.,7.);
-let compact=ui.available_width()<1020.;
+let compact=ui.available_width()<1180.;
 if s.cfg.style>0{theme::header(ui,&s.cfg);}
 let mut brand=|ui:&mut Ui|{
 let logo=self.logo.get_or_insert_with(||ctx.load_texture("ReelWatch",ColorImage::from_rgba_unmultiplied([128,128],include_bytes!("../assets/ReelWatch.rgba")),TextureOptions::LINEAR));
@@ -244,7 +248,7 @@ ui.label(RichText::new("ReelWatch").size(24.).strong().color(accent));
 ui.add_space(14.);
 };
 let tabs=|ui:&mut Ui,page:&mut usize|{
-for (i,n)in ["Dashboard","Details","Watchlist","Alerts","Settings"].iter().enumerate(){tab(ui,page,i,n)}
+for (i,n)in [(0,"Dashboard"),(1,"Details"),(5,"Portfolio"),(2,"Watchlist"),(3,"Alerts"),(4,"Settings")]{tab(ui,page,i,n)}
 };
 ui.horizontal(|ui|{
 if s.cfg.style==0{brand(ui);}
@@ -255,7 +259,7 @@ if ui.add(Button::new(RichText::new("Exit").strong().color(if light{Color32::fro
 if primary(ui,&s.cfg,if s.busy{"Updating…"}else{"Refresh"})&&!s.busy&&!s.limited{s.force=true}
 if ui.button(if s.paused{"Resume"}else{"Pause"}).clicked(){s.paused=!s.paused;if !s.paused{s.force=true}}
 });});
-if compact{ui.horizontal(|ui|tabs(ui,&mut self.page));}
+if compact{ui.horizontal_wrapped(|ui|tabs(ui,&mut self.page));}
 ui.separator();
 ui.horizontal_wrapped(|ui|{
 ui.strong("BURSA MALAYSIA   /   MYR");
@@ -266,11 +270,16 @@ ui.label(if s.limited{format!("Rate limited · retry in {wait}s")}else if s.paus
 if s.last>0{ui.label(format!("Last received {}",myt(s.last).format("%H:%M:%S")));}
 ui.label("Yahoo Finance · may be delayed");
 });
+self.updates.banner(ui);
 if !s.disk.is_empty(){ui.colored_label(Color32::from_rgb(230,135,55),&s.disk);}
 if !s.message.is_empty(){ui.horizontal(|ui|{ui.strong(&s.message);if ui.small_button("Dismiss").clicked(){s.message.clear()}});}
 if !self.notice.is_empty(){ui.horizontal_wrapped(|ui|{ui.label(&self.notice);if ui.small_button("Clear").clicked(){self.notice.clear()}});}
 ui.add_space(6.);
-match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&mut s),2=>self.watchlist(ui,&mut s),3=>self.alerts(ui,&mut s),_=>self.settings(ui,&mut s)}
+match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&mut s),2=>self.watchlist(ui,&mut s),3=>self.alerts(ui,&mut s),5=>{
+ui.heading("Portfolio");
+self.picker(ui,&s);
+self.editor.show(ui,&mut s,&self.selected);
+},_=>self.settings(ui,&mut s)}
 });
         if old != s.cfg {
             if old.top != s.cfg.top {
@@ -702,7 +711,16 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&mut s),2=>self.
         });
         ui.horizontal_wrapped(|ui| {
             s.cfg.chart.select(ui);
-            ui.label("Click the graph to switch views");
+            for (j, w) in chart::WINDOWS.into_iter().enumerate() {
+                ui.checkbox(
+                    &mut s.cfg.averages[j],
+                    RichText::new(format!("MA{w}")).color(chart::color(j, s.cfg.light)),
+                )
+                .on_hover_text(format!(
+                    "Average of {w} daily closes, including the selected day"
+                ));
+            }
+            ui.weak("Click graph to switch views");
         });
         let Some(row) = s.rows.get(&self.selected) else {
             ui.label("Waiting for quote");
@@ -715,6 +733,11 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&mut s),2=>self.
         let n = q.history.len();
         let start = n.saturating_sub([6, 22, 64, 127, 260][self.range]);
         let pts = &q.history[start..];
+        for (j, w) in chart::WINDOWS.into_iter().enumerate() {
+            if s.cfg.averages[j] && n < w {
+                ui.weak(format!("MA{w} needs {w} closes · {n} available"));
+            }
+        }
         if pts.is_empty() {
             return;
         }
@@ -744,7 +767,8 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&mut s),2=>self.
         if resp.clicked() {
             s.cfg.chart = s.cfg.chart.next();
         }
-        let graph = chart::Plot::new(q, start, chart::Look::new(&s.cfg));
+        let mut graph = chart::Plot::new(q, start, chart::Look::new(&s.cfg));
+        let series = graph.averages(s.cfg.averages);
         let (lo, hi) = (graph.lo, graph.hi);
         for k in 0..5 {
             let f = k as f32 / 4.;
@@ -763,6 +787,17 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&mut s),2=>self.
             );
         }
         graph.paint(p, plot, false);
+        for (color, values) in series {
+            let line: Vec<_> = values
+                .into_iter()
+                .map(|(i, v)| pos2(graph.x(plot, i), graph.y(plot, v)))
+                .collect();
+            if line.len() > 1 {
+                p.add(Shape::line(line, Stroke::new(1.75, color)));
+            } else if let Some(point) = line.first() {
+                p.circle_filled(*point, 2., color);
+            }
+        }
         if graph.mode != s.cfg.chart {
             ui.label("Showing closes until candle data is available.");
         }
@@ -786,7 +821,7 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&mut s),2=>self.
             );
             p.circle_stroke(pos2(x, y), 4., Stroke::new(1.5, text));
             let date = myt(q.dates[start + i]).format("%d %b %Y").to_string();
-            let label = match (graph.mode, q.candles.get(start + i)) {
+            let mut label = match (graph.mode, q.candles.get(start + i)) {
                 (chart::Mode::Candlesticks, Some(Some([o, h, l]))) => format!(
                     "{date}  ·  RM\nOpen {}    High {}\nLow {}    Close {}",
                     money(Some(*o)),
@@ -796,6 +831,14 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&mut s),2=>self.
                 ),
                 _ => format!("{date}   Close RM {}", money(Some(pts[i]))),
             };
+            for (j, w) in chart::WINDOWS.into_iter().enumerate() {
+                if s.cfg.averages[j] {
+                    label.push_str(&format!(
+                        "\nMA{w}    {}",
+                        money(chart::sma(&q.history, start + i, w))
+                    ));
+                }
+            }
             resp.on_hover_cursor(CursorIcon::Crosshair)
                 .on_hover_text_at_pointer(label);
         }
@@ -818,6 +861,10 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&mut s),2=>self.
             self.notice = "That stock is already on your watchlist.".into();
             return;
         }
+        if self.edit != x.code && s.cfg.positions.contains_key(&self.edit) {
+            self.notice = "Clear this holding in Portfolio before changing its code.".into();
+            return;
+        }
         if let Some(v) = s.cfg.stocks.iter_mut().find(|v| v.code == self.edit) {
             if v.code != x.code {
                 s.cfg.alerts.retain(|a| a.code != v.code);
@@ -836,6 +883,7 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&mut s),2=>self.
         self.notice = "Watchlist updated".into();
     }
     fn watchlist(&mut self, ui: &mut Ui, s: &mut State) {
+        extras::transfer(ui, s, &mut self.notice);
         ui.heading(if self.edit.is_empty() {
             "Add a Bursa stock"
         } else {
@@ -947,7 +995,9 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&mut s),2=>self.
                         self.selected = x.code.clone();
                         self.page = 1
                     }
-                    if self.confirm == x.code {
+                    if s.cfg.positions.contains_key(&x.code) {
+                        ui.weak("Held in Portfolio");
+                    } else if self.confirm == x.code {
                         if ui.button("Remove stock and alerts").clicked() {
                             s.cfg.stocks.retain(|v| v.code != x.code);
                             s.cfg.alerts.retain(|a| a.code != x.code);
@@ -997,10 +1047,24 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&mut s),2=>self.
                     .desired_width(110.)
                     .hint_text(if self.kind < 2 { "RM" } else { "Percent" }),
             );
+            if self.kind >= 2 {
+                for pct in [-5, -3, 3, 5] {
+                    if ui.small_button(format!("{pct:+}%")).clicked() {
+                        self.kind = if pct < 0 { 3 } else { 2 };
+                        self.target = pct.to_string();
+                    }
+                }
+            }
             if primary(ui, &s.cfg, "Add alert") {
                 if let Some(v) = self.target.trim().parse::<f64>().ok().filter(|x| {
                     x.is_finite() && (self.kind >= 2 || *x > 0.) && !self.selected.is_empty()
                 }) {
+                    if s.cfg.alerts.iter().any(|a| {
+                        !a.hit && a.kind == self.kind && a.code == self.selected && a.target == v
+                    }) {
+                        self.notice = "This alert is already armed".into();
+                        return;
+                    }
                     s.cfg.alerts.push(Alert {
                         code: self.selected.clone(),
                         kind: self.kind,
@@ -1048,7 +1112,7 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&mut s),2=>self.
     fn settings(&mut self, ui: &mut Ui, s: &mut State) {
         let c = &mut s.cfg;
         ScrollArea::vertical().show(ui,|ui|{
-ui.heading("Preferences");theme::picker(ui,c);typography::controls(ui,c);
+ui.heading("Preferences");self.updates.settings(ui,c);theme::picker(ui,c);typography::controls(ui,c);
 ui.horizontal_wrapped(|ui|{ui.strong("Graph style");c.chart.select(ui);});
 ui.separator();
 ui.horizontal_wrapped(|ui|{
@@ -1067,7 +1131,7 @@ ui.add(Slider::new(&mut col.width,70.0..=220.).integer().suffix(" px"));
 if ui.add_enabled(i>0,Button::new("Earlier")).clicked(){swap=Some((i,i-1))}
 if ui.add_enabled(i+1<len,Button::new("Later")).clicked(){swap=Some((i,i+1))}
 });});}if let Some((a,b))=swap{c.cols.swap(a,b)}
-if ui.add(Label::new("ReelWatch 0.2.8   •   Settings, cache and CSV files stay beside the executable.").sense(Sense::click())).double_clicked(){self.diagnostics.visible=true;}
+if ui.add(Label::new("ReelWatch 0.3.0-beta.1   •   Settings, cache and CSV files stay beside the executable.").sense(Sense::click())).double_clicked(){self.diagnostics.visible=true;}
 });
     }
 }
@@ -1098,7 +1162,7 @@ pub fn run() -> eframe::Result {
         ..Default::default()
     };
     eframe::run_native(
-        "ReelWatch 0.2.8  ·  Bursa Malaysia",
+        "ReelWatch 0.3.0-beta.1  ·  Bursa Malaysia",
         opts,
         Box::new(|cc| {
             typography::install(&cc.egui_ctx);
@@ -1108,6 +1172,9 @@ pub fn run() -> eframe::Result {
             let state = Arc::new(Mutex::new(s));
             let mut app = App::new(state.clone());
             app.tray = tray::install(cc);
+            if state.lock().unwrap().cfg.updates {
+                app.updates.check(cc.egui_ctx.clone());
+            }
             if let Some(gl) = cc.gl.as_ref() {
                 use eframe::glow::HasContext;
                 let v = gl.version();
@@ -1299,6 +1366,14 @@ mod ui_tests {
     #[test]
     fn screens() {
         let mut state = State::new();
+        state.cfg.positions.insert(
+            "8869.KL".into(),
+            extras::Position {
+                shares: 100,
+                average: 1.0,
+            },
+        );
+        state.cfg.averages = [true; 3];
         for stock in &state.cfg.stocks {
             state.rows.insert(
                 stock.code.clone(),
@@ -1332,7 +1407,7 @@ mod ui_tests {
                     s.cfg.text_size = size;
                     s.cfg.bold_text = bold;
                 }
-                for page in 0..5 {
+                for page in 0..6 {
                     app.page = page;
                     let ctx = Context::default();
                     typography::install(&ctx);
@@ -1354,7 +1429,8 @@ mod ui_tests {
                                 "RM 1.12",
                                 "Saved stocks",
                                 "Price alerts",
-                                "Preferences"
+                                "Preferences",
+                                "Portfolio"
                             ][page]
                         )),
                         "{page} {labels:?}"
