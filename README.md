@@ -1,0 +1,56 @@
+# ReelWatch 0.2.4
+
+## Start on Windows 10 or 11 x64
+
+Extract the portable ZIP to a writable folder and open ReelWatch.exe. No setup, Python or API key is required. The app uses a graphics driver with OpenGL support. This build is unsigned. Run one instance per folder. To upgrade from an earlier version, close the old app and replace ReelWatch.exe in the same folder. Keep your config and cache folders.
+
+## Changes in 0.2.4
+
+The new app icon is embedded. No companion icon file is required. SUNWAY (5211.KL) is added once when loading a watchlist from a previous version. An existing SUNWAY entry keeps its display name. You can remove the stock later and it will stay removed.
+
+## Text clarity
+
+Inter Regular and Bold are embedded. The default is Standard (15 points). Settings offers Compact, Standard, Large and Extra large plus a Bold text option. Larger text widens the stock columns. Scroll horizontally to reach remaining columns. Your choices are saved with your existing preferences. The developer report includes the selected text size and bold setting.
+
+## Hidden developer test
+
+1. With the app focused, press Ctrl+Shift+D. Alternatively, double-click the version line at the bottom of Settings.
+2. Select Run tests. Allow the two Yahoo checks to finish. These use 8869.KL and MAYBANK regardless of your watchlist. A rate-limit cooldown can skip network checks.
+3. Confirm whether graphics look right and the test notification appeared. With minimize-to-tray enabled, minimize and click the tray icon to restore. Mark anything you did not try as Not checked.
+4. Review the report. Choose Copy report and paste into chat, or Save TXT to create a timestamped file beside the executable. Escape returns to the app.
+
+The report contains the app version, Windows build, OpenGL version, UI scale, check results, timings and your answers. It excludes personal paths, usernames, watchlist contents, alert values and raw server responses. Nothing uploads the report. Only share the displayed text or the saved report file.
+
+A successful notification request means Windows accepted the request. It does not prove that a banner appeared. Tray restore observation covers the current app session. A skipped settings or cache file may be normal before first save. The folder check creates, reads and deletes a separate temporary file. No settings are reset.
+
+If the window cannot open, report any startup error text or Windows warning instead. The hidden test cannot check startup blocks before the app runs.
+
+## Appearance and exit
+
+Choose ReelWatch dark, ReelWatch light, Classic retro or Platinum-inspired under Settings. Each supports Theme default, Ocean blue, Sage green, Warm sand, Dusty plum and Slate. The style and palette are saved automatically. Stock movement colors remain independent. Use Exit at the upper right to close the application and stop monitoring. Minimize keeps monitoring active.
+
+## Monitor stocks
+
+- The dashboard starts with 12 Bursa stocks, including Sunway Berhad (SUNWAY, 5211.KL). Use Watchlist to search by name or code, or enter a code directly, including leading zeros. Direct entry accepts a code without checking that it exists. Edit updates the name or symbol. Changing a symbol removes alerts linked to its old code.
+- Click a row for a daily price chart. Select 1W, 1M, 3M, 6M or 1Y and hover for prices. These ranges use up to 6, 22, 64, 127 or 260 available bars. The 1M sparkline color compares the first and last plotted values. Daily price color compares the latest and preceding closes.
+- Click a numeric heading to sort. Drag a divider to resize. In Settings you can hide or reorder columns, enable 52-week high and low, change themes or keep the window on top.
+- Refresh or F5 starts a check. Space pauses or resumes scheduled checks. S cycles percentage sorting. A check in progress finishes after pausing. The normal interval is 30 seconds, configurable from 15 to 3600 seconds. Outside scheduled trading hours, the default slows polling to five minutes or the selected longer interval. A rate limit pauses quote requests for two minutes.
+- Minimize to keep monitoring in the tray. Click the tray icon to restore. Close the window to exit. If tray setup fails, the app keeps normal minimize behavior.
+- In Alerts choose an RM price or daily percentage threshold. Each armed rule fires once on a successful current-day quote meeting the condition, even if it was already met when the rule was created. Rearm it manually. Windows notification settings can suppress banners. The Alerts page lists hits from this session. Alerts require the app to be running and receiving quotes. Moves between checks may be missed.
+
+## Data and settings
+
+Yahoo Finance receives stock codes and submitted search text through unofficial HTTPS endpoints. Quotes may be delayed, unavailable or rate-limited. The app uses unadjusted MYR daily bars, which may differ from adjusted Python results. A missing open uses the preceding close. Prior marks an older bar used when the newest close is absent. Stale marks cached values or failed updates. Check the Date column before relying on prices. 1W and 1M prices are five and 21 sessions back. A dash means unavailable.
+
+Market status is a clock estimate in Malaysia time, with weekday sessions, lunch, pre-open and editable full-day closures. The default closure list covers late December 2026 and 2027. Some dates are provisional. It does not detect halts, special half days or emergency changes. Update the dates under Settings when needed.
+
+- Bursa trading manual — https://www.bursamalaysia.com/sites/5d809dcf39fba22790cad230/assets/65e1a47ccd34aaccd96e5ef0/POs_Trading_Manual_v36_4_March_2024.pdf
+- Holiday calendar — https://tradingcalendars.com/calendars/XKLS.TRADE/2027
+
+Settings, watchlist and alert rules are stored together in config/settings.json after changes. Cache data is in cache/prices.json. Export CSV writes the full watchlist beside the executable. Copy the folder to move settings. Close the app before editing files manually. No sample quotes are bundled.
+
+## Source build and verification
+
+Built with Rust 1.92 and eframe 0.31.1. On Windows x64 with the Rust toolchain and native linker and Windows SDK rc.exe on PATH, run `cargo build --locked --release`. For Linux cross-compilation use MinGW-w64 with windres (set RC_CC=cpp if required) and add `--target x86_64-pc-windows-gnu`. The source includes Cargo.lock and dependency notices.
+
+Run `cargo test --locked` for offline tests. For the optional feed test, set QUOTES to a folder of Yahoo chart JSON responses named by symbol (e.g. 8869.KL), then run `cargo test --locked -- --include-ignored`. All eighteen tests passed with downloaded one-year responses for the twelve symbols. The UI tests render egui frames without a Windows desktop. Native Windows network, tray, notifications and GPU presentation were not exercised.
