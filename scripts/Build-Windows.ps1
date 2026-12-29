@@ -14,7 +14,7 @@ if (-not (Get-Command rc.exe -ErrorAction SilentlyContinue)) {
 }
 $project = cargo metadata --no-deps --format-version 1 --locked | ConvertFrom-Json
 $version = $project.packages[0].version
-if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a numeric release version.' }
+if ($version -notmatch '^\d+\.\d+\.\d+(-beta\.[1-9]\d*)?$') { throw 'Expected a stable or numbered beta version.' }
 cargo test --locked --target $target
 if ($LASTEXITCODE) { throw 'Rust tests failed.' }
 cargo build --locked --release --target $target
