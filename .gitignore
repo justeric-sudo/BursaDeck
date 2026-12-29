@@ -11,3 +11,7 @@
 .env.*
 *.pdb
 *.tmp
+*.pfx
+*.p12
+*.key
+*.pem

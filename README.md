@@ -54,3 +54,13 @@ Settings, watchlist and alert rules are stored together in config/settings.json 
 Built with Rust 1.92 and eframe 0.31.1. On Windows x64 with the Rust toolchain and native linker and Windows SDK rc.exe on PATH, run `cargo build --locked --release`. For Linux cross-compilation use MinGW-w64 with windres (set RC_CC=cpp if required) and add `--target x86_64-pc-windows-gnu`. The source includes Cargo.lock and dependency notices.
 
 Run `cargo test --locked` for offline tests. For the optional feed test, set QUOTES to a folder of Yahoo chart JSON responses named by symbol (e.g. 8869.KL), then run `cargo test --locked -- --include-ignored`. All eighteen tests passed with downloaded one-year responses for the twelve symbols. The UI tests render egui frames without a Windows desktop. Native Windows network, tray, notifications and GPU presentation were not exercised.
+
+## Packaging and signing
+
+With PowerShell 7.3 or later, Rust for x64 MSVC, Visual Studio C++ Build Tools and the Windows SDK, run `./scripts/Build-Windows.ps1`. It runs the offline tests and creates a portable ZIP and SHA256SUMS.txt under target/dist. The default package is unsigned.
+
+For a signed local build, pass `-CertificateThumbprint` and `-TimestampUrl` with your own code-signing certificate in the current user's Windows certificate store and your provider's timestamp service. The script requires a valid signature and timestamp before packaging. Keep private keys and passwords out of the repository. Verify the extracted executable with `Get-AuthenticodeSignature .\ReelWatch.exe`.
+
+## License
+
+Original ReelWatch code is distributed under the [MIT License](LICENSE). The Inter fonts retain their [SIL Open Font License](fonts/OFL.txt). Third-party components retain their respective licenses in [NOTICES.txt](NOTICES.txt). No market data rights are granted by the software license.
