@@ -90,6 +90,7 @@ pub struct Config {
     pub seconds: u64,
     pub light: bool,
     pub text_size: u8,
+    pub chart: crate::chart::Mode,
     pub bold_text: bool,
     pub style: u8,
     pub palette: usize,
@@ -118,7 +119,7 @@ impl Default for Config {
     fn default() -> Self {
         Self{
 sunway_added:true,stocks:LIST.iter().map(|&(s,n)|Stock{code:s.into(),name:n.into()}).collect(),
-alerts:vec![],seconds:30,light:false,text_size:15,bold_text:false,style:0,palette:0,top:false,slow:true,minimize:true,
+alerts:vec![],seconds:30,light:false,text_size:15,chart:crate::chart::Mode::Line,bold_text:false,style:0,palette:0,top:false,slow:true,minimize:true,
 cols:(0..HEAD.len()).map(|id|Column{id,width:if id==3||id==8{104.}else{86.},visible:!matches!(id,11|12)}).collect(),
 holidays:"2026-12-25 2027-01-01 2027-01-22 2027-02-01 2027-02-08 2027-02-24 2027-03-10 2027-03-11 2027-05-17 2027-05-20 2027-06-07 2027-06-08 2027-08-16 2027-08-31 2027-09-16 2027-10-28".into()
 }

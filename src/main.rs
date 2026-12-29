@@ -8,11 +8,14 @@ use std::{
     sync::{Arc, Mutex},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
+mod chart;
 mod diagnostics;
 mod engine;
 mod gui;
 #[cfg(windows)]
 mod net;
+#[cfg(any(windows, test))]
+mod restore;
 mod theme;
 #[cfg(windows)]
 mod tray;
@@ -67,6 +70,8 @@ struct Quote {
     week: Option<f64>,
     month: Option<f64>,
     history: Vec<f64>,
+    #[serde(default)]
+    candles: Vec<Option<[f64; 3]>>,
     dates: Vec<u64>,
     high: Option<f64>,
     low: Option<f64>,
@@ -125,6 +130,18 @@ fn parse(bytes: &[u8], sym: &str) -> Option<Quote> {
         dates: (0..=i)
             .filter(|&k| val(&closes[k]).is_some())
             .map(|k| stamps[k].as_u64().unwrap_or(0))
+            .collect(),
+        candles: (0..=i)
+            .filter_map(|k| {
+                let close = val(&closes[k])?;
+                let candle = (|| {
+                    let o = val(&q["open"][k])?;
+                    let h = val(&q["high"][k])?;
+                    let l = val(&q["low"][k])?;
+                    (l <= o.min(close) && h >= o.max(close)).then_some([o, h, l])
+                })();
+                Some(candle)
+            })
             .collect(),
         history: closes.iter().take(i + 1).filter_map(val).collect(),
         stamp,

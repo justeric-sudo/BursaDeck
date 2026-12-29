@@ -10,7 +10,7 @@ fn green(light: bool) -> Color32 {
         MINT
     }
 }
-fn tone(d: f64, light: bool) -> Color32 {
+pub(crate) fn tone(d: f64, light: bool) -> Color32 {
     if d < 0. {
         if light {
             Color32::from_rgb(184, 35, 63)
@@ -109,31 +109,6 @@ fn csv(s: &State) -> String {
     }
     out
 }
-fn spark(ui: &Ui, r: Rect, points: &[f64], light: bool) {
-    if points.len() < 2 {
-        return;
-    }
-    let lo = points.iter().copied().fold(f64::INFINITY, f64::min);
-    let hi = points.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-    let p: Vec<_> = points
-        .iter()
-        .enumerate()
-        .map(|(i, y)| {
-            pos2(
-                r.left() + r.width() * i as f32 / (points.len() - 1) as f32,
-                if hi == lo {
-                    r.center().y
-                } else {
-                    r.bottom() - r.height() * ((y - lo) / (hi - lo)) as f32
-                },
-            )
-        })
-        .collect();
-    ui.painter().add(Shape::line(
-        p,
-        Stroke::new(1.8, tone(points.last().unwrap() - points[0], light)),
-    ));
-}
 fn primary(ui: &mut Ui, c: &Config, s: &str) -> bool {
     ui.add(
         Button::new(
@@ -197,6 +172,8 @@ impl App {
         }
     }
     fn frame(&mut self, ctx: &Context) {
+        #[cfg(windows)]
+        tray::confirm_restore();
         let shared = self.state.clone();
         let mut s = shared.lock().unwrap();
         let old = s.cfg.clone();
@@ -293,7 +270,7 @@ if !s.disk.is_empty(){ui.colored_label(Color32::from_rgb(230,135,55),&s.disk);}
 if !s.message.is_empty(){ui.horizontal(|ui|{ui.strong(&s.message);if ui.small_button("Dismiss").clicked(){s.message.clear()}});}
 if !self.notice.is_empty(){ui.horizontal_wrapped(|ui|{ui.label(&self.notice);if ui.small_button("Clear").clicked(){self.notice.clear()}});}
 ui.add_space(6.);
-match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&s),2=>self.watchlist(ui,&mut s),3=>self.alerts(ui,&mut s),_=>self.settings(ui,&mut s)}
+match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&mut s),2=>self.watchlist(ui,&mut s),3=>self.alerts(ui,&mut s),_=>self.settings(ui,&mut s)}
 });
         if old != s.cfg {
             if old.top != s.cfg.top {
@@ -343,6 +320,7 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&s),2=>self.watc
                 _ => 2,
             }] += 1;
         }
+        let look = chart::Look::new(&s.cfg);
         let narrow = ui.available_width() < 1050.;
         ui.columns(4, |cols| {
             for (i, u) in cols.iter_mut().enumerate() {
@@ -358,6 +336,13 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&s),2=>self.watc
                     .show(u, |ui| {
                         ui.set_width(ui.available_width());
                         ui.horizontal(|ui| {
+                            let col = tone([1., -1., 0., 0.][i], s.cfg.light);
+                            let (dot, _) = ui.allocate_exact_size(vec2(8., 10.), Sense::hover());
+                            chart::marker(
+                                ui.painter(),
+                                Rect::from_center_size(dot.center(), vec2(7., 7.)),
+                                col,
+                            );
                             ui.label(
                                 RichText::new(counts[i].to_string())
                                     .size(27.)
@@ -365,7 +350,7 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&s),2=>self.watc
                                     .color(tone([1., -1., 0., 0.][i], s.cfg.light)),
                             );
                             ui.strong(if narrow {
-                                ["Up", "Down", "Flat", "Prior / N/A"][i]
+                                ["Up", "Down", "Flat", "Other"][i]
                             } else {
                                 ["Advancing", "Declining", "Unchanged", "Prior / unavailable"][i]
                             });
@@ -383,6 +368,13 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&s),2=>self.watc
             );
             if ui.button("+ Add stock").clicked() {
                 self.page = 2
+            }
+            if ui
+                .button(format!("Chart · {}", s.cfg.chart.label()))
+                .on_hover_text("Cycle the chart style")
+                .clicked()
+            {
+                s.cfg.chart = s.cfg.chart.next();
             }
             if ui.button("Columns").clicked() {
                 self.page = 4
@@ -435,20 +427,40 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&s),2=>self.watc
                 .sum::<f32>();
         let mult = (avail / width).max(1.);
         ScrollArea::both()
+            .id_salt("watchlist_grid")
             .auto_shrink([false, false])
-            .show(ui, |ui| {
+            .show_viewport(ui, |ui, viewport| {
                 ui.spacing_mut().item_spacing = vec2(0., 0.);
-                let (head, _) = ui.allocate_exact_size(vec2(width * mult, 36.), Sense::hover());
+                // Reserve the header in the scroll extent, but paint and hit-test it at the viewport top.
+                let (slot, _) = ui.allocate_exact_size(vec2(width * mult, 38.), Sense::hover());
+                let head = slot.translate(vec2(0., viewport.top()));
+                let pinned = slot.left() + viewport.left();
+                let divider = pinned + name_width * mult;
+                let view = Rect::from_min_size(pos2(pinned, head.top()), viewport.size())
+                    .intersect(ui.clip_rect());
+                let mut columns = view;
+                columns.min.x = divider;
+                ui.set_clip_rect(view);
+                let mut body = view;
+                body.min.y = head.bottom();
                 let text = ui.visuals().text_color();
 
                 let painter = ui.painter().clone();
+                painter.rect_filled(head, 0., ui.visuals().panel_fill);
+                painter.hline(
+                    head.x_range(),
+                    head.bottom() - 1.,
+                    Stroke::new(1., text.gamma_multiply(0.24)),
+                );
                 painter.text(
-                    head.left_center() + vec2(9., 0.),
+                    pos2(pinned + 10., head.center().y),
                     Align2::LEFT_CENTER,
                     "Stock   /   Code",
                     font.clone(),
                     text,
                 );
+                let painter = painter.with_clip_rect(columns);
+                ui.set_clip_rect(columns);
                 let mut x = head.left() + name_width * mult;
                 for c in s.cfg.cols.iter_mut().filter(|c| c.visible) {
                     let id = c.id;
@@ -505,6 +517,11 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&s),2=>self.watc
                     }
                     x = end;
                 }
+                // Row interactions are clipped too, so obscured cells cannot capture header clicks.
+                ui.set_clip_rect(body);
+                let painter = ui.painter().clone();
+                let data_clip = body.intersect(columns);
+                let data_painter = painter.with_clip_rect(data_clip);
                 for (idx, item) in stocks.iter().enumerate() {
                     let (r, resp) =
                         ui.allocate_exact_size(vec2(width * mult, row_height), Sense::click());
@@ -523,10 +540,8 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&s),2=>self.watc
                             bg.gamma_multiply(0.65)
                         },
                     );
-                    if resp.clicked() {
-                        self.selected = item.code.clone();
-                        self.page = 1
-                    }
+                    let mut chart_hover = false;
+                    let mut chart_click = false;
                     let row = s.rows.get(&item.code);
                     let q = row.and_then(|v| v.q.as_deref());
                     let error = row.map(|v| v.error.as_str()).unwrap_or("");
@@ -552,24 +567,25 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&s),2=>self.watc
                     } else {
                         tone(q.and_then(Quote::delta).unwrap_or_default(), s.cfg.light)
                     };
-                    painter.rect_filled(
-                        Rect::from_min_size(r.min + vec2(0., 7.), vec2(3., row_height - 14.)),
-                        2.,
+                    let origin = pos2(pinned, r.top());
+                    chart::marker(
+                        &painter,
+                        Rect::from_min_size(origin + vec2(0., 7.), vec2(3., row_height - 14.)),
                         color,
                     );
                     let first = painter.with_clip_rect(
-                        Rect::from_min_size(r.min, vec2(name_width * mult - 4., row_height))
+                        Rect::from_min_size(origin, vec2(name_width * mult - 4., row_height))
                             .intersect(ui.clip_rect()),
                     );
                     first.text(
-                        r.min + vec2(10., 5.),
+                        origin + vec2(10., 5.),
                         Align2::LEFT_TOP,
                         item.name.chars().take(16).collect::<String>(),
                         typography::face(true, size),
                         text,
                     );
                     first.text(
-                        r.min + vec2(10., size + 8.),
+                        origin + vec2(10., size + 8.),
                         Align2::LEFT_TOP,
                         format!("{}   {tag}", item.code),
                         typography::face(s.cfg.bold_text, s.cfg.text_size as f32 - 1.),
@@ -590,14 +606,21 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&s),2=>self.watc
                             vec2(c.width * scale * mult, r.height()),
                         );
                         x = cell.right();
+                        if !cell.intersects(data_clip) {
+                            continue;
+                        }
                         if c.id == 3 {
                             if let Some(v) = q {
-                                spark(
-                                    ui,
-                                    cell.shrink2(vec2(11., 11.)),
-                                    &v.history[v.history.len().saturating_sub(22)..],
-                                    s.cfg.light,
-                                )
+                                chart_hover = resp.hover_pos().is_some_and(|pos| {
+                                    data_clip.contains(pos) && cell.contains(pos)
+                                });
+                                chart_click = resp.clicked()
+                                    && resp.interact_pointer_pos().is_some_and(|pos| {
+                                        data_clip.contains(pos) && cell.contains(pos)
+                                    });
+                                let plot =
+                                    chart::Plot::new(v, v.history.len().saturating_sub(22), look);
+                                plot.paint(&data_painter, cell.shrink2(vec2(9., 10.)), true);
                             }
                             continue;
                         }
@@ -611,7 +634,7 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&s),2=>self.watc
                         } else {
                             q.map(|v| display(v, c.id)).unwrap_or("—".into())
                         };
-                        painter.with_clip_rect(cell.intersect(ui.clip_rect())).text(
+                        painter.with_clip_rect(cell.intersect(data_clip)).text(
                             cell.right_center() - vec2(10., 0.),
                             Align2::RIGHT_CENTER,
                             val,
@@ -619,8 +642,29 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&s),2=>self.watc
                             if c.id < 3 { color } else { text },
                         );
                     }
-                    resp.on_hover_text(format!("{}   {}   Click for history", item.code, error));
+                    if chart_click {
+                        s.cfg.chart = s.cfg.chart.next();
+                    } else if resp.clicked() {
+                        self.selected = item.code.clone();
+                        self.page = 1;
+                    }
+                    let tip = if chart_hover {
+                        format!(
+                            "{} · Click for {} on all charts",
+                            s.cfg.chart.label(),
+                            s.cfg.chart.next().label()
+                        )
+                    } else {
+                        format!("{}   {}   Click for history", item.code, error)
+                    };
+                    resp.on_hover_cursor(CursorIcon::PointingHand)
+                        .on_hover_text(tip);
                 }
+                painter.vline(
+                    divider - 1.,
+                    body.y_range(),
+                    Stroke::new(1., text.gamma_multiply(0.12)),
+                );
                 if stocks.is_empty() {
                     ui.label("No matching stocks. Clear the filter or add a stock.");
                 }
@@ -646,7 +690,7 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&s),2=>self.watc
                 }
             });
     }
-    fn details(&mut self, ui: &mut Ui, s: &State) {
+    fn details(&mut self, ui: &mut Ui, s: &mut State) {
         ui.horizontal_wrapped(|ui| {
             self.picker(ui, s);
             for (i, l) in ["1W", "1M", "3M", "6M", "1Y"].iter().enumerate() {
@@ -655,6 +699,10 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&s),2=>self.watc
             if ui.button("Set alert").clicked() {
                 self.page = 3
             }
+        });
+        ui.horizontal_wrapped(|ui| {
+            s.cfg.chart.select(ui);
+            ui.label("Click the graph to switch views");
         });
         let Some(row) = s.rows.get(&self.selected) else {
             ui.label("Waiting for quote");
@@ -687,14 +735,17 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&s),2=>self.watc
                 ui.available_width(),
                 ui.available_height().clamp(290., 520.) - 100.,
             ),
-            Sense::hover(),
+            Sense::click(),
         );
-        let plot = r.shrink2(vec2(58., 23.));
-        let p = ui.painter();
+        let plot = r.shrink2(vec2(66., 28.));
+        let p = &ui.painter().clone();
         let text = ui.visuals().text_color();
         p.rect_filled(r, 10., ui.visuals().extreme_bg_color);
-        let lo = pts.iter().copied().fold(f64::INFINITY, f64::min);
-        let hi = pts.iter().copied().fold(0., f64::max);
+        if resp.clicked() {
+            s.cfg.chart = s.cfg.chart.next();
+        }
+        let graph = chart::Plot::new(q, start, chart::Look::new(&s.cfg));
+        let (lo, hi) = (graph.lo, graph.hi);
         for k in 0..5 {
             let f = k as f32 / 4.;
             let y = plot.bottom() - f * plot.height();
@@ -711,7 +762,10 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&s),2=>self.watc
                 text,
             );
         }
-        spark(ui, plot, pts, s.cfg.light);
+        graph.paint(p, plot, false);
+        if graph.mode != s.cfg.chart {
+            ui.label("Showing closes until candle data is available.");
+        }
         for (x, k) in [(plot.left(), start), (plot.right(), n - 1)] {
             p.text(
                 pos2(x, r.bottom() - 4.),
@@ -722,15 +776,28 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&s),2=>self.watc
             );
         }
         if let Some(pos) = resp.hover_pos() {
-            let f = ((pos.x - plot.left()) / plot.width()).clamp(0., 1.);
-            let i = (f * (pts.len() - 1) as f32).round() as usize;
-            let x = plot.left() + i as f32 * plot.width() / (pts.len() - 1).max(1) as f32;
-            p.vline(x, plot.y_range(), Stroke::new(1., text));
-            resp.on_hover_text_at_pointer(format!(
-                "{}   RM {}",
-                myt(q.dates[start + i]).format("%d %b %Y"),
-                money(Some(pts[i]))
-            ));
+            let i = graph.nearest(plot, pos.x);
+            let x = graph.x(plot, i);
+            let y = graph.y(plot, pts[i]);
+            p.vline(
+                x,
+                plot.y_range(),
+                Stroke::new(1., text.gamma_multiply(0.55)),
+            );
+            p.circle_stroke(pos2(x, y), 4., Stroke::new(1.5, text));
+            let date = myt(q.dates[start + i]).format("%d %b %Y").to_string();
+            let label = match (graph.mode, q.candles.get(start + i)) {
+                (chart::Mode::Candlesticks, Some(Some([o, h, l]))) => format!(
+                    "{date}  ·  RM\nOpen {}    High {}\nLow {}    Close {}",
+                    money(Some(*o)),
+                    money(Some(*h)),
+                    money(Some(*l)),
+                    money(Some(pts[i]))
+                ),
+                _ => format!("{date}   Close RM {}", money(Some(pts[i]))),
+            };
+            resp.on_hover_cursor(CursorIcon::Crosshair)
+                .on_hover_text_at_pointer(label);
         }
         ui.horizontal_wrapped(|ui| {
             for k in 4..13 {
@@ -982,6 +1049,8 @@ match self.page{0=>self.dashboard(ui,&mut s),1=>self.details(ui,&s),2=>self.watc
         let c = &mut s.cfg;
         ScrollArea::vertical().show(ui,|ui|{
 ui.heading("Preferences");theme::picker(ui,c);typography::controls(ui,c);
+ui.horizontal_wrapped(|ui|{ui.strong("Graph style");c.chart.select(ui);});
+ui.separator();
 ui.horizontal_wrapped(|ui|{
 ui.checkbox(&mut c.top,"Always on top");ui.checkbox(&mut c.minimize,"Minimize to tray");
 });
@@ -998,7 +1067,7 @@ ui.add(Slider::new(&mut col.width,70.0..=220.).integer().suffix(" px"));
 if ui.add_enabled(i>0,Button::new("Earlier")).clicked(){swap=Some((i,i-1))}
 if ui.add_enabled(i+1<len,Button::new("Later")).clicked(){swap=Some((i,i+1))}
 });});}if let Some((a,b))=swap{c.cols.swap(a,b)}
-if ui.add(Label::new("ReelWatch 0.2.4   •   Settings, cache and CSV files stay beside the executable.").sense(Sense::click())).double_clicked(){self.diagnostics.visible=true;}
+if ui.add(Label::new("ReelWatch 0.2.8   •   Settings, cache and CSV files stay beside the executable.").sense(Sense::click())).double_clicked(){self.diagnostics.visible=true;}
 });
     }
 }
@@ -1029,7 +1098,7 @@ pub fn run() -> eframe::Result {
         ..Default::default()
     };
     eframe::run_native(
-        "ReelWatch 0.2.4  ·  Bursa Malaysia",
+        "ReelWatch 0.2.8  ·  Bursa Malaysia",
         opts,
         Box::new(|cc| {
             typography::install(&cc.egui_ctx);
@@ -1053,8 +1122,179 @@ pub fn run() -> eframe::Result {
 mod ui_tests {
     use super::*;
     fn sample() -> Quote {
-        let raw = serde_json::json!({"chart":{"result":[{"meta":{"symbol":"8869.KL","currency":"MYR"},"timestamp":[now()-86400,now()],"indicators":{"quote":[{"open":[1,1],"close":[1,1.12]}]}}]}});
+        let raw = serde_json::json!({"chart":{"result":[{"meta":{"symbol":"8869.KL","currency":"MYR"},"timestamp":[now()-86400,now()],"indicators":{"quote":[{"open":[1,1],"high":[1.03,1.17],"low":[0.99,0.98],"close":[1,1.12]}]}}]}});
         parse(raw.to_string().as_bytes(), "8869.KL").unwrap()
+    }
+    #[test]
+    fn pinned_watchlist() {
+        let mut state = State::new();
+        for stock in &state.cfg.stocks {
+            state.rows.insert(
+                stock.code.clone(),
+                Row {
+                    q: Some(Arc::new(sample())),
+                    error: String::new(),
+                },
+            );
+        }
+        let mut app = App::new(Arc::new(Mutex::new(state)));
+        let ctx = Context::default();
+        typography::install(&ctx);
+        let frame = |app: &mut App, events| {
+            ctx.run(
+                RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1200., 714.))),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| app.frame(ctx),
+            )
+        };
+        let pos = |output: &FullOutput, title: &str| {
+            output
+                .shapes
+                .iter()
+                .find_map(|s| match &s.shape {
+                    Shape::Text(t) if t.galley.text() == title => {
+                        Some(t.pos + t.galley.size() / 2.)
+                    }
+                    _ => None,
+                })
+                .unwrap_or_else(|| panic!("missing {title}"))
+        };
+        let pointer = pos2(580., 420.);
+        let _ = frame(&mut app, vec![Event::PointerMoved(pointer)]);
+        let before = frame(&mut app, vec![]);
+        let wheel = Event::MouseWheel {
+            unit: MouseWheelUnit::Point,
+            delta: vec2(-65., -19.),
+            modifiers: Modifiers::NONE,
+        };
+        let _ = frame(&mut app, vec![wheel]);
+        let mut after = frame(&mut app, vec![]);
+        for _ in 0..24 {
+            after = frame(&mut app, vec![]);
+        }
+        let title = "Stock   /   Code";
+        let trend = "1M trend";
+        assert!(pos(&before, title).distance(pos(&after, title)) < 1.);
+        assert!((pos(&before, trend).y - pos(&after, trend).y).abs() < 1.);
+        assert!(pos(&before, trend).x - pos(&after, trend).x > 25.);
+        assert!((pos(&before, "PMBTECH").x - pos(&after, "PMBTECH").x).abs() < 1.);
+        assert!(pos(&before, "PMBTECH").y - pos(&after, "PMBTECH").y > 10.);
+        let click = |app: &mut App, p: Pos2| {
+            let _ = frame(app, vec![Event::PointerMoved(p)]);
+            let button = |pressed| Event::PointerButton {
+                pos: p,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            };
+            let _ = frame(app, vec![Event::PointerMoved(p), button(true)]);
+            let _ = frame(app, vec![button(false)]);
+        };
+        click(
+            &mut app,
+            pos2(pos(&after, trend).x, pos(&after, "PMBTECH").y),
+        );
+        assert_eq!(app.state.lock().unwrap().cfg.chart, chart::Mode::Area);
+        click(&mut app, pos(&after, "Open"));
+        assert_eq!(app.sort, 5);
+        assert_eq!(app.page, 0);
+    }
+    #[test]
+    fn graph_clicks() {
+        let mut state = State::new();
+        state.rows.insert(
+            "8869.KL".into(),
+            Row {
+                q: Some(Arc::new(sample())),
+                error: String::new(),
+            },
+        );
+        let mut app = App::new(Arc::new(Mutex::new(state)));
+        let ctx = Context::default();
+        typography::install(&ctx);
+        let frame = |app: &mut App, events| {
+            ctx.run(
+                RawInput {
+                    events,
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1370., 805.))),
+                    ..Default::default()
+                },
+                |ctx| app.frame(ctx),
+            )
+        };
+        let click = |app: &mut App, pos| {
+            let ev = |pressed| Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            };
+            let _ = frame(app, vec![Event::PointerMoved(pos), ev(true)]);
+            let _ = frame(app, vec![ev(false)]);
+        };
+        let out = frame(&mut app, vec![]);
+        let loc = |t: &str| {
+            out.shapes
+                .iter()
+                .find_map(|x| match &x.shape {
+                    Shape::Text(s) if s.galley.text() == t => Some(s.pos + s.galley.size() / 2.),
+                    _ => None,
+                })
+                .unwrap()
+        };
+        let row = loc("PMETAL");
+        click(&mut app, pos2(loc("1M trend").x, row.y));
+        assert_eq!(app.page, 0);
+        assert_eq!(app.state.lock().unwrap().cfg.chart, chart::Mode::Area);
+        click(&mut app, row);
+        assert_eq!(app.page, 1);
+        let _ = frame(&mut app, vec![]);
+        for expected in [
+            chart::Mode::Candlesticks,
+            chart::Mode::Line,
+            chart::Mode::Area,
+        ] {
+            click(&mut app, pos2(620., 390.));
+            assert_eq!(app.state.lock().unwrap().cfg.chart, expected);
+        }
+    }
+    #[test]
+    fn candle_integrity() {
+        let raw = serde_json::json!({"chart":{"result":[{"meta":{"symbol":"8869.KL","currency":"MYR"},"timestamp":[10,20,30,40],"indicators":{"quote":[{"open":[1,2,null,3],"high":[1.2,2.5,5,4],"low":[0.9,1,2,2],"close":[1.15,null,3,2.5]}]}}]}});
+        let q = parse(raw.to_string().as_bytes(), "8869.KL").unwrap();
+        assert_eq!(q.dates, vec![10, 30, 40]);
+        assert_eq!(
+            q.candles,
+            vec![Some([1., 1.2, 0.9]), None, Some([3., 4., 2.])]
+        );
+        let mut cfg = Config::default();
+        cfg.chart = chart::Mode::Candlesticks;
+        let graph = chart::Plot::new(&q, 0, chart::Look::new(&cfg));
+        assert_eq!((graph.lo, graph.hi), (0.9, 4.));
+        let rect = Rect::from_min_size(Pos2::ZERO, vec2(400., 230.));
+        for i in 0..3 {
+            assert_eq!(graph.nearest(rect, graph.x(rect, i)), i);
+        }
+        let mut old = serde_json::to_value(&q).unwrap();
+        old.as_object_mut().unwrap().remove("candles");
+        let cached: Quote = serde_json::from_value(old).unwrap();
+        assert_eq!(
+            chart::Plot::new(&cached, 0, chart::Look::new(&cfg)).mode,
+            chart::Mode::Line
+        );
+    }
+    #[test]
+    fn preferences_for_charts() {
+        let c: Config =
+            serde_json::from_str(r#"{"bloom":100,"chart":"Area","seconds":45}"#).unwrap();
+        assert_eq!(c.chart, chart::Mode::Area);
+        let saved = serde_json::to_value(&c).unwrap();
+        assert!(saved.get("bloom").is_none());
+        let loaded: Config = serde_json::from_value(saved).unwrap();
+        assert_eq!((loaded.chart, loaded.seconds), (chart::Mode::Area, 45));
     }
     #[test]
     fn screens() {
@@ -1083,6 +1323,12 @@ mod ui_tests {
             ] {
                 {
                     let mut s = app.state.lock().unwrap();
+                    s.cfg.chart = match size {
+                        14 => chart::Mode::Area,
+                        16 | 18 => chart::Mode::Candlesticks,
+                        _ => chart::Mode::Line,
+                    };
+
                     s.cfg.text_size = size;
                     s.cfg.bold_text = bold;
                 }

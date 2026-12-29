@@ -4,12 +4,23 @@ use windows_sys::Win32::{
     Foundation::*,
     UI::{Shell::*, WindowsAndMessaging::*},
 };
-static RESTORES: AtomicU32 = AtomicU32::new(0);
+thread_local! {
+    static TRACKER: std::cell::RefCell<crate::restore::Tracker> = Default::default();
+}
+fn minimized(h: HWND) -> bool {
+    unsafe { IsWindowVisible(h) == 0 || IsIconic(h) != 0 }
+}
+pub fn confirm_restore() {
+    let h = WINDOW.load(SeqCst);
+    if h != 0 && !minimized(h) {
+        TRACKER.with_borrow_mut(|t| t.visible());
+    }
+}
 pub fn registered() -> bool {
     WINDOW.load(SeqCst) != 0
 }
-pub fn restores() -> u32 {
-    RESTORES.load(SeqCst)
+pub fn summary() -> String {
+    TRACKER.with_borrow(|t| t.summary())
 }
 static WINDOW: AtomicIsize = AtomicIsize::new(0);
 static RESTART: AtomicU32 = AtomicU32::new(0);
@@ -57,18 +68,26 @@ unsafe extern "system" fn callback(
     _: usize,
 ) -> isize {
     if m == MSG {
-        if matches!(l as u32, WM_LBUTTONUP | WM_RBUTTONUP | NIN_BALLOONUSERCLICK) {
-            let hidden = IsWindowVisible(h) == 0;
+        let event = l as u32 & 0xffff;
+        let away = minimized(h);
+        if matches!(event, WM_LBUTTONDOWN | WM_RBUTTONDOWN) {
+            TRACKER.with_borrow_mut(|t| t.press(away));
+        }
+        if matches!(
+            event,
+            WM_LBUTTONUP | WM_RBUTTONUP | NIN_SELECT | NIN_BALLOONUSERCLICK
+        ) {
+            if event != NIN_BALLOONUSERCLICK {
+                TRACKER.with_borrow_mut(|t| t.activate(away));
+            }
             ShowWindow(h, SW_RESTORE);
             SetForegroundWindow(h);
-            if hidden
-                && l as u32 != NIN_BALLOONUSERCLICK
-                && IsWindowVisible(h) != 0
-                && IsIconic(h) == 0
-            {
-                RESTORES.fetch_add(1, SeqCst);
-            }
+            PostMessageW(h, MSG + 2, 0, 0);
         }
+        return 0;
+    }
+    if m == MSG + 2 {
+        confirm_restore();
         return 0;
     }
     if m == WM_SIZE && w == SIZE_MINIMIZED as usize && HIDE.load(SeqCst) && WINDOW.load(SeqCst) != 0
@@ -76,8 +95,11 @@ unsafe extern "system" fn callback(
         PostMessageW(h, MSG + 1, 0, 0);
     }
     if m == MSG + 1 {
-        if IsIconic(h) != 0 {
+        if registered() && HIDE.load(SeqCst) && IsIconic(h) != 0 {
             ShowWindow(h, SW_HIDE);
+            if IsWindowVisible(h) == 0 {
+                TRACKER.with_borrow_mut(|t| t.hide());
+            }
         }
         return 0;
     }

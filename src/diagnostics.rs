@@ -36,14 +36,14 @@ fn registered() -> bool {
         false
     }
 }
-fn restored() -> bool {
+fn restored() -> String {
     #[cfg(windows)]
     {
-        tray::restores() > 0
+        tray::summary()
     }
     #[cfg(not(windows))]
     {
-        false
+        "Unavailable".into()
     }
 }
 fn probe(folder: &std::path::Path) -> io::Result<()> {
@@ -212,7 +212,7 @@ impl Panel {
             &self.results
         };
         format!("ReelWatch {} | Windows x64 | OS build {}\nUI started | OpenGL {gl} | UI scale {:.0}%\nInter {} pt | Bold: {}\nTray registered: {} | Tray restore observed: {}\n{results}\nNotification request accepted: {}\nUser saw test notification: {}\nUser restored from tray: {}\nUser reports normal graphics: {}",
-env!("CARGO_PKG_VERSION"),build(),scale*100.,self.text.0,answer(Some(self.text.1)),answer(Some(registered())),answer(Some(restored())),answer(self.sent),answer(self.seen),answer(self.tray_answer),answer(self.graphics))
+env!("CARGO_PKG_VERSION"),build(),scale*100.,self.text.0,answer(Some(self.text.1)),answer(Some(registered())),restored(),answer(self.sent),answer(self.seen),answer(self.tray_answer),answer(self.graphics))
     }
     pub fn show(&mut self, ctx: &Context, limited: bool, hide: bool) {
         if ctx.input(|i| i.key_pressed(Key::Escape)) {
@@ -255,7 +255,13 @@ if ui.add_enabled(ready&&self.rx.is_none(),Button::new("Save TXT")).clicked(){se
 if running{ui.spinner();}
 });
 if !self.status.is_empty(){ui.strong(&self.status);}
-if hide&&registered(){ui.label("Optional tray check: minimize the window, then click the ReelWatch tray icon to return.");}
+if hide&&registered(){ui.horizontal_wrapped(|ui|{
+if ui.button("Test tray restore").clicked(){
+    self.tray_answer=None;
+    ctx.send_viewport_cmd(ViewportCommand::Minimized(true));
+}
+ui.label("Click the ReelWatch icon in the Windows system tray to return.");
+});}
 else{ui.label("Tray restore test unavailable. Check the tray setting and registration.");}
 question(ui,"Does the window look correct?",&mut self.graphics);
 question(ui,"Did you restore it from the tray?",&mut self.tray_answer);

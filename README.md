@@ -1,8 +1,27 @@
-# ReelWatch 0.2.4
+# ReelWatch 0.2.8
 
 ## Start on Windows 10 or 11 x64
 
 Extract the portable ZIP to a writable folder and open ReelWatch.exe. No setup, Python or API key is required. The app uses a graphics driver with OpenGL support. This build is unsigned. Run one instance per folder. To upgrade from an earlier version, close the old app and replace ReelWatch.exe in the same folder. Keep your config and cache folders.
+
+## Changes in 0.2.8
+
+The developer panel adds a Test tray restore button and reports actual tray hides, icon activations and confirmed returns separately. A click on an already visible window does not count. Notification clicks and manual answers stay separate. The graphics from 0.2.7 are unchanged.
+
+## Changes in 0.2.7
+
+Removed bloom from all indicators and chart styles. Older settings files still load, and the previous bloom value is ignored.
+
+## Changes in 0.2.6
+
+The watchlist keeps headings visible when you scroll down. Stock names and codes remain visible while scrolling sideways. The developer panel now checks for a completed restore after Windows handles a tray or notification click. The automatic indicator only covers restores observed in the current session.
+
+## Changes in 0.2.5
+
+Click a mini graph or the large Details graph to cycle Line, Area and Candlesticks. The style applies to all graphs and is saved. Clicking elsewhere on a stock row opens Details. Use the Chart button or the style selectors to change the view directly. The selected stock and time range stay in place.
+
+
+Candles compare each daily close with its open. Wicks show the daily high and low. Hover for exact values. Gray dots mark closes without complete valid candle data. Older caches display a close line until fresh candle data arrives.
 
 ## Changes in 0.2.4
 
@@ -16,7 +35,7 @@ Inter Regular and Bold are embedded. The default is Standard (15 points). Settin
 
 1. With the app focused, press Ctrl+Shift+D. Alternatively, double-click the version line at the bottom of Settings.
 2. Select Run tests. Allow the two Yahoo checks to finish. These use 8869.KL and MAYBANK regardless of your watchlist. A rate-limit cooldown can skip network checks.
-3. Confirm whether graphics look right and the test notification appeared. With minimize-to-tray enabled, minimize and click the tray icon to restore. Mark anything you did not try as Not checked.
+3. Confirm whether graphics look right and the test notification appeared. With minimize-to-tray enabled, select **Test tray restore** and click the ReelWatch system tray icon to restore. Mark anything you did not try as Not checked.
 4. Review the report. Choose Copy report and paste into chat, or Save TXT to create a timestamped file beside the executable. Escape returns to the app.
 
 The report contains the app version, Windows build, OpenGL version, UI scale, check results, timings and your answers. It excludes personal paths, usernames, watchlist contents, alert values and raw server responses. Nothing uploads the report. Only share the displayed text or the saved report file.
@@ -32,7 +51,7 @@ Choose ReelWatch dark, ReelWatch light, Classic retro or Platinum-inspired under
 ## Monitor stocks
 
 - The dashboard starts with 12 Bursa stocks, including Sunway Berhad (SUNWAY, 5211.KL). Use Watchlist to search by name or code, or enter a code directly, including leading zeros. Direct entry accepts a code without checking that it exists. Edit updates the name or symbol. Changing a symbol removes alerts linked to its old code.
-- Click a row for a daily price chart. Select 1W, 1M, 3M, 6M or 1Y and hover for prices. These ranges use up to 6, 22, 64, 127 or 260 available bars. The 1M sparkline color compares the first and last plotted values. Daily price color compares the latest and preceding closes.
+- Click a stock name for a daily price chart. Select 1W, 1M, 3M, 6M or 1Y and hover for prices. These ranges use up to 6, 22, 64, 127 or 260 available bars. The 1M line or area color compares the first and last plotted values. Daily price color compares the latest and preceding closes.
 - Click a numeric heading to sort. Drag a divider to resize. In Settings you can hide or reorder columns, enable 52-week high and low, change themes or keep the window on top.
 - Refresh or F5 starts a check. Space pauses or resumes scheduled checks. S cycles percentage sorting. A check in progress finishes after pausing. The normal interval is 30 seconds, configurable from 15 to 3600 seconds. Outside scheduled trading hours, the default slows polling to five minutes or the selected longer interval. A rate limit pauses quote requests for two minutes.
 - Minimize to keep monitoring in the tray. Click the tray icon to restore. Close the window to exit. If tray setup fails, the app keeps normal minimize behavior.
@@ -53,7 +72,7 @@ Settings, watchlist and alert rules are stored together in config/settings.json 
 
 Built with Rust 1.92 and eframe 0.31.1. On Windows x64 with the Rust toolchain and native linker and Windows SDK rc.exe on PATH, run `cargo build --locked --release`. For Linux cross-compilation use MinGW-w64 with windres (set RC_CC=cpp if required) and add `--target x86_64-pc-windows-gnu`. The source includes Cargo.lock and dependency notices.
 
-Run `cargo test --locked` for offline tests. For the optional feed test, set QUOTES to a folder of Yahoo chart JSON responses named by symbol (e.g. 8869.KL), then run `cargo test --locked -- --include-ignored`. All eighteen tests passed with downloaded one-year responses for the twelve symbols. The UI tests render egui frames without a Windows desktop. Native Windows network, tray, notifications and GPU presentation were not exercised.
+Run `cargo test --locked` for offline tests. For the optional feed test, set QUOTES to a folder of Yahoo chart JSON responses named by symbol (e.g. 8869.KL), then run `cargo test --locked -- --include-ignored`. The suite includes 25 offline tests and one optional feed test. The UI tests render egui frames without a Windows desktop. Native Windows network, tray, notifications and GPU presentation were not exercised.
 
 ## Packaging and signing
 
