@@ -16,7 +16,7 @@ ReelWatch is a portable Windows x64 dashboard for monitoring Bursa Malaysia stoc
 
 ## Start on Windows 10 or 11 x64
 
-Extract the portable ZIP to a writable folder and open ReelWatch.exe. No setup, Python or API key is required. The app uses a graphics driver with OpenGL support. This build is unsigned. Run one instance per folder. To upgrade from an earlier version, close the old app and replace ReelWatch.exe in the same folder. Keep your config and cache folders.
+Extract the portable ZIP to a writable folder and open ReelWatch.exe. No setup, Python or API key is required. The app uses a graphics driver with OpenGL support. Check the release notes for the signing status of your build. Run one instance per folder. To upgrade from an earlier version, close the old app and replace ReelWatch.exe in the same folder. Keep your config and cache folders.
 
 ## Changes in 0.2.8
 
@@ -96,7 +96,16 @@ Pull requests, unchanged versions, downgrades and forced pushes do not publish a
 
 ## Code signing policy
 
-Current public packages are **unsigned**. The maintainer [justeric-sudo](https://github.com/justeric-sudo) is responsible for authoring, reviewing external changes and approving any future signing requests. Signing is separate from automatic publishing. Only the project executable built from the reviewed source is intended for signing. No Foundation signing service is active.
+Version 0.3.0 is **unsigned**. The maintainer [justeric-sudo](https://github.com/justeric-sudo) is responsible for authoring, reviewing external changes and approving any future signing requests. Only ReelWatch.exe built from reviewed project source may be submitted. The SignPath Foundation application has been submitted. Signing remains disabled pending approval and configuration.
+
+For releases that explicitly confirm a Foundation signature, the following attribution applies. Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+### Activation after approval
+
+1. Enable MFA for the maintainer on GitHub and SignPath. Restrict signing to the Windows portable workflow on main and require manual release approval. Configure the default SignPath ZIP artifact to sign only ReelWatch.exe with product name ReelWatch and matching product and file versions.
+2. In GitHub Actions settings, store the submitter token as the secret `SIGNPATH_API_TOKEN`. Set repository variables `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_SIGNING_POLICY_SLUG` and `SIGNPATH_CERT_THUMBPRINT` (the approved signing certificate’s 40 hexadecimal thumbprint characters without spaces).
+3. Set `SIGNPATH_ENABLED` to `true` last. Test with a new numbered beta. Inspect the source revision and artifact before approving the pending request in SignPath within two hours. A failed signing request or verification stops publication. Update the expected certificate thumbprint when the certificate rotates.
+4. Confirm the signature on the extracted executable and check its timestamp, publisher and version. The workflow computes the ZIP checksum after signing. Existing releases stay unchanged.
 
 ### Privacy and removal
 
