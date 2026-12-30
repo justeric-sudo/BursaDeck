@@ -1131,7 +1131,7 @@ ui.add(Slider::new(&mut col.width,70.0..=220.).integer().suffix(" px"));
 if ui.add_enabled(i>0,Button::new("Earlier")).clicked(){swap=Some((i,i-1))}
 if ui.add_enabled(i+1<len,Button::new("Later")).clicked(){swap=Some((i,i+1))}
 });});}if let Some((a,b))=swap{c.cols.swap(a,b)}
-if ui.add(Label::new("ReelWatch 0.3.0-beta.1   •   Settings, cache and CSV files stay beside the executable.").sense(Sense::click())).double_clicked(){self.diagnostics.visible=true;}
+if ui.add(Label::new(concat!("ReelWatch ",env!("CARGO_PKG_VERSION"),"   •   Settings, cache and CSV files stay beside the executable.")).sense(Sense::click())).double_clicked(){self.diagnostics.visible=true;}
 });
     }
 }
@@ -1162,7 +1162,7 @@ pub fn run() -> eframe::Result {
         ..Default::default()
     };
     eframe::run_native(
-        "ReelWatch 0.3.0-beta.1  ·  Bursa Malaysia",
+        concat!("ReelWatch ", env!("CARGO_PKG_VERSION"), "  ·  Bursa Malaysia"),
         opts,
         Box::new(|cc| {
             typography::install(&cc.egui_ctx);

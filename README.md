@@ -1,4 +1,8 @@
-# ReelWatch 0.3.0-beta.1
+# ReelWatch 0.3.0-beta.2
+
+## Beta 2 changes
+
+The Windows executable now carries product and version metadata. The developer report includes separate manual checks for portfolio totals and moving averages. Press Ctrl+Shift+D to open it. The report excludes holding details.
 
 ## Testing the beta
 
@@ -84,6 +88,22 @@ Settings, watchlist and alert rules are stored together in config/settings.json 
 Built with Rust 1.92 and eframe 0.31.1. On Windows x64 with the Rust toolchain and native linker and Windows SDK rc.exe on PATH, run `cargo build --locked --release`. For Linux cross-compilation use MinGW-w64 with windres (set RC_CC=cpp if required) and add `--target x86_64-pc-windows-gnu`. The source includes Cargo.lock and dependency notices.
 
 Run `cargo test --locked` for offline tests. For the optional feed test, set QUOTES to a folder of Yahoo chart JSON responses named by symbol (e.g. 8869.KL), then run `cargo test --locked -- --include-ignored`. The suite includes 30 offline tests and one optional feed test. The UI tests render egui frames without a Windows desktop. Native Windows network, tray, notifications and GPU presentation were not exercised.
+
+## Automatic publishing
+
+Push a higher package version to main with Cargo.lock updated. Run the tests before pushing and update the README and third-party notices for the release. The Windows workflow compares the package versions before and after the push. A numbered beta such as 0.3.0-beta.3 publishes as a prerelease. A stable version such as 0.3.0 publishes as a normal release. The version comparison uses numeric components. No special commit message is required.
+
+Pull requests, unchanged versions, downgrades and forced pushes do not publish automatically. Run the workflow manually on main with Publish checked to retry a missing release. Existing tags are left untouched. The publish job verifies the checksum of the ZIP from the Windows test job and checks the published assets and channel.
+
+## Code signing policy
+
+Current public packages are **unsigned**. The maintainer [justeric-sudo](https://github.com/justeric-sudo) is responsible for authoring, reviewing external changes and approving any future signing requests. Signing is separate from automatic publishing. Only the project executable built from the reviewed source is intended for signing. No Foundation signing service is active.
+
+### Privacy and removal
+
+ReelWatch requests price history for watchlist symbols and sends typed searches to [Yahoo Finance](https://legal.yahoo.com/us/en/yahoo/privacy/index.html). Developer tests request fixed sample symbols. Startup update checks contact [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) for the latest release. You can disable startup checks in Settings. These services receive normal connection details including your IP address. Portfolio quantities and cost bases stay in local files. Diagnostics are copied or saved only on request.
+
+To remove the app, exit it and delete its portable folder after saving any settings or exports you want to keep.
 
 ## Packaging and signing
 

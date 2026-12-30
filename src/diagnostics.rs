@@ -156,6 +156,8 @@ pub struct Panel {
     seen: Option<bool>,
     graphics: Option<bool>,
     tray_answer: Option<bool>,
+    portfolio: Option<bool>,
+    overlays: Option<bool>,
     last: Option<Instant>,
 }
 fn answer(v: Option<bool>) -> &'static str {
@@ -211,8 +213,8 @@ impl Panel {
         } else {
             &self.results
         };
-        format!("ReelWatch {} | Windows x64 | OS build {}\nUI started | OpenGL {gl} | UI scale {:.0}%\nInter {} pt | Bold: {}\nTray registered: {} | Tray restore observed: {}\n{results}\nNotification request accepted: {}\nUser saw test notification: {}\nUser restored from tray: {}\nUser reports normal graphics: {}",
-env!("CARGO_PKG_VERSION"),build(),scale*100.,self.text.0,answer(Some(self.text.1)),answer(Some(registered())),restored(),answer(self.sent),answer(self.seen),answer(self.tray_answer),answer(self.graphics))
+        format!("ReelWatch {} | Windows x64 | OS build {}\nUI started | OpenGL {gl} | UI scale {:.0}%\nInter {} pt | Bold: {}\nTray registered: {} | Tray restore observed: {}\n{results}\nNotification request accepted: {}\nUser saw test notification: {}\nUser restored from tray: {}\nUser reports normal graphics: {}\nUser verified portfolio totals: {}\nUser verified moving averages: {}",
+env!("CARGO_PKG_VERSION"),build(),scale*100.,self.text.0,answer(Some(self.text.1)),answer(Some(registered())),restored(),answer(self.sent),answer(self.seen),answer(self.tray_answer),answer(self.graphics),answer(self.portfolio),answer(self.overlays))
     }
     pub fn show(&mut self, ctx: &Context, limited: bool, hide: bool) {
         if ctx.input(|i| i.key_pressed(Key::Escape)) {
@@ -266,6 +268,8 @@ else{ui.label("Tray restore test unavailable. Check the tray setting and registr
 question(ui,"Does the window look correct?",&mut self.graphics);
 question(ui,"Did you restore it from the tray?",&mut self.tray_answer);
 ui.add_enabled_ui(self.sent==Some(true),|ui|question(ui,"Did the test notification appear?",&mut self.seen));
+question(ui,"Do the portfolio totals match your test holding?",&mut self.portfolio);
+question(ui,"Do MA20, MA50 and MA200 display on a full year of data?",&mut self.overlays);
 Frame::new().fill(ui.visuals().extreme_bg_color).inner_margin(12).corner_radius(6).show(ui,|ui|{ui.set_width(ui.available_width());ui.monospace(&report);});
 });
 });

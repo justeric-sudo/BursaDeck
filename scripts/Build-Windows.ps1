@@ -23,6 +23,11 @@ $stage = New-Item -ItemType Directory -Path "target/stage-$([guid]::NewGuid())"
 Copy-Item "target/$target/release/reelwatch.exe" "$stage/ReelWatch.exe"
 Copy-Item README.md,LICENSE,NOTICES.txt -Destination $stage
 $exe = "$stage/ReelWatch.exe"
+$info = (Get-Item $exe).VersionInfo
+if ($info.ProductName -cne 'ReelWatch' -or $info.ProductVersion -cne $version -or $info.FileVersion -cne $version -or $info.OriginalFilename -cne 'ReelWatch.exe') {
+    throw "Unexpected executable metadata $($info.ProductName) $($info.ProductVersion)"
+}
+Write-Host "Verified Windows metadata for $($info.ProductName) $version"
 $label = 'Unsigned'
 if ($CertificateThumbprint) {
     if (!$TimestampUrl -or !$TimestampUrl.IsAbsoluteUri) { throw 'Supply a timestamp server URI.' }

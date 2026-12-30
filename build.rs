@@ -8,12 +8,21 @@ fn main() {
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let msvc = env::var("CARGO_CFG_TARGET_ENV").unwrap() == "msvc";
     let file = out.join(if msvc { "icon.res" } else { "icon.o" });
+    let version = env!("CARGO_PKG_VERSION");
+    let (base, build) = version.split_once("-beta.").unwrap_or((version, "0"));
+    let numeric = format!("{},{}", base.replace('.', ","), build);
+    let resource = out.join("reelwatch.rc");
+    let template = include_str!("assets/app.rc")
+        .replace("@VERSION@", version)
+        .replace("@NUMERIC@", &numeric)
+        .replace("@FLAGS@", if build == "0" { "0" } else { "2" });
+    std::fs::write(&resource, template).expect("Write Windows version resource");
     let result = if msvc {
         Command::new("rc.exe")
             .current_dir("assets")
             .args(["/nologo", "/fo"])
             .arg(&file)
-            .arg("app.rc")
+            .arg(&resource)
             .status()
     } else {
         let tool = env::var("WINDRES").unwrap_or_else(|_| {
@@ -28,7 +37,7 @@ fn main() {
             cmd.arg(format!("--preprocessor={cc}"));
         }
         cmd.current_dir("assets")
-            .args(["-i", "app.rc", "-O", "coff", "-o"])
+            .arg("-i").arg(&resource).args(["-O", "coff", "-o"])
             .arg(&file)
             .status()
     };
