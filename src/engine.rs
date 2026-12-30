@@ -98,11 +98,16 @@ pub struct Config {
     pub style: u8,
     pub palette: usize,
     pub top: bool,
-    pub slow: bool,
     pub cols: Vec<Column>,
     pub holidays: String,
     pub minimize: bool,
 }
+pub const INTERVALS: [u64; 10] = [15, 20, 25, 30, 35, 40, 45, 50, 55, 60];
+
+fn refresh_interval(seconds: u64) -> u64 {
+    INTERVALS.iter().copied().find(|&v| v >= seconds).unwrap_or(60)
+}
+
 impl Config {
     fn upgrade_watchlist(&mut self) -> bool {
         if self.sunway_added {
@@ -122,7 +127,7 @@ impl Default for Config {
     fn default() -> Self {
         Self{
 positions:Default::default(),averages:[false;3],updates:true,sunway_added:true,stocks:LIST.iter().map(|&(s,n)|Stock{code:s.into(),name:n.into()}).collect(),
-alerts:vec![],seconds:30,light:false,text_size:15,chart:crate::chart::Mode::Line,bold_text:false,style:0,palette:0,top:false,slow:true,minimize:true,
+alerts:vec![],seconds:30,light:false,text_size:15,chart:crate::chart::Mode::Line,bold_text:false,style:0,palette:0,top:false,minimize:true,
 cols:(0..HEAD.len()).map(|id|Column{id,width:if id==3||id==8{104.}else{86.},visible:!matches!(id,11|12)}).collect(),
 holidays:"2026-12-25 2027-01-01 2027-01-22 2027-02-01 2027-02-08 2027-02-24 2027-03-10 2027-03-11 2027-05-17 2027-05-20 2027-06-07 2027-06-08 2027-08-16 2027-08-31 2027-09-16 2027-10-28".into()
 }
@@ -218,14 +223,16 @@ impl State {
                 c.light = true
             }
             c.text_size = c.text_size.clamp(14, 18);
-            c.seconds = c.seconds.clamp(15, 3600);
+            let interval = refresh_interval(c.seconds);
+            let migrated = c.seconds != interval;
+            c.seconds = interval;
             c.alerts.retain(|a| a.kind < 4);
             c.cols.retain(|a| a.id < HEAD.len());
             c.stocks
                 .retain(|a| symbol(&a.code).as_ref() == Some(&a.code));
             let updated = c.upgrade_watchlist();
             s.cfg = c;
-            if updated || recovery {
+            if updated || recovery || migrated {
                 s.save();
                 if recovery && s.disk.is_empty() {
                     s.message = "Settings recovered from backup.".into();
@@ -355,18 +362,7 @@ pub fn start(state: Shared, ctx: eframe::egui::Context) {
         if !save_json(CACHE, &quotes) {
             s.disk = "Unable to save quote cache".into()
         }
-        let slow = s.cfg.slow && market(myt(now()), &s.cfg) != "Open";
-        let secs = if slow {
-            let t = myt(now());
-            let sec = t.num_seconds_from_midnight() as u64;
-            let opening = [9 * 3600, 14 * 3600 + 1800].into_iter().find(|&v| v > sec);
-            s.cfg
-                .seconds
-                .max(300)
-                .min(opening.map(|v| v - sec).unwrap_or(u64::MAX))
-        } else {
-            s.cfg.seconds
-        };
+        let secs = refresh_interval(s.cfg.seconds);
         s.next = if s.limited {
             Instant::now() + Duration::from_secs(120)
         } else {
@@ -381,6 +377,19 @@ pub fn start(state: Shared, ctx: eframe::egui::Context) {
 #[cfg(test)]
 mod upgrades {
     use super::*;
+    #[test]
+    fn interval_bounds_and_migration() {
+        assert_eq!(Config::default().seconds, 30);
+        for seconds in INTERVALS {
+            assert_eq!(refresh_interval(seconds), seconds);
+        }
+        assert_eq!(refresh_interval(0), 15);
+        assert_eq!(refresh_interval(16), 20);
+        assert_eq!(refresh_interval(3600), 60);
+        let old: Config = serde_json::from_str(r#"{"slow":true,"seconds":45}"#).unwrap();
+        assert_eq!(refresh_interval(old.seconds), 45);
+    }
+
     #[test]
     fn add_once_allow_removal() {
         let mut cfg: Config =

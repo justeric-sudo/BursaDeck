@@ -340,6 +340,9 @@ mod tests {
         assert!(c.positions.is_empty() && c.updates);
         c.seconds = 60;
         save_settings(&p, &c).unwrap();
+        let (saved, restored) = load_settings(&p);
+        assert!(!restored);
+        assert_eq!(saved.unwrap().seconds, 60);
         assert_eq!(fs::read(p.with_extension("bak")).unwrap(), old);
         fs::write(&p, b"{").unwrap();
         let (previous, recovered) = load_settings(&p);

@@ -1,4 +1,8 @@
-# ReelWatch 0.3.0-beta.2
+# ReelWatch 0.3.0-beta.3
+
+## Beta 3 changes
+
+Choose an interval beside the refresh countdown or in Settings. Both dropdowns share one saved preference. The new timer starts when you make a selection. Paused monitoring remains paused. Older custom values round up to the next available option, capped at 60 seconds.
 
 ## Beta 2 changes
 
@@ -68,7 +72,7 @@ Choose ReelWatch dark, ReelWatch light, Classic retro or Platinum-inspired under
 - The dashboard starts with 12 Bursa stocks, including Sunway Berhad (SUNWAY, 5211.KL). Use Watchlist to search by name or code, or enter a code directly, including leading zeros. Direct entry accepts a code without checking that it exists. Edit updates the name or symbol. Changing a symbol removes alerts linked to its old code.
 - Click a stock name for a daily price chart. Select 1W, 1M, 3M, 6M or 1Y and hover for prices. These ranges use up to 6, 22, 64, 127 or 260 available bars. The 1M line or area color compares the first and last plotted values. Daily price color compares the latest and preceding closes.
 - Click a numeric heading to sort. Drag a divider to resize. In Settings you can hide or reorder columns, enable 52-week high and low, change themes or keep the window on top.
-- Refresh or F5 starts a check. Space pauses or resumes scheduled checks. S cycles percentage sorting. A check in progress finishes after pausing. The normal interval is 30 seconds, configurable from 15 to 3600 seconds. Outside scheduled trading hours, the default slows polling to five minutes or the selected longer interval. A rate limit pauses quote requests for two minutes.
+- Refresh or F5 starts a check. Space pauses or resumes scheduled checks. S cycles percentage sorting. A check in progress finishes after pausing. Automatic refresh defaults to 30 seconds. Choose 15 to 60 seconds in five-second steps at any time of day. A rate limit pauses quote requests for two minutes.
 - Minimize to keep monitoring in the tray. Click the tray icon to restore. Close the window to exit. If tray setup fails, the app keeps normal minimize behavior.
 - In Alerts choose an RM price or daily percentage threshold. Each armed rule fires once on a successful current-day quote meeting the condition, even if it was already met when the rule was created. Rearm it manually. Windows notification settings can suppress banners. The Alerts page lists hits from this session. Alerts require the app to be running and receiving quotes. Moves between checks may be missed.
 
@@ -87,7 +91,7 @@ Settings, watchlist and alert rules are stored together in config/settings.json 
 
 Built with Rust 1.92 and eframe 0.31.1. On Windows x64 with the Rust toolchain and native linker and Windows SDK rc.exe on PATH, run `cargo build --locked --release`. For Linux cross-compilation use MinGW-w64 with windres (set RC_CC=cpp if required) and add `--target x86_64-pc-windows-gnu`. The source includes Cargo.lock and dependency notices.
 
-Run `cargo test --locked` for offline tests. For the optional feed test, set QUOTES to a folder of Yahoo chart JSON responses named by symbol (e.g. 8869.KL), then run `cargo test --locked -- --include-ignored`. The suite includes 30 offline tests and one optional feed test. The UI tests render egui frames without a Windows desktop. Native Windows network, tray, notifications and GPU presentation were not exercised.
+Run `cargo test --locked` for offline tests. For the optional feed test, set QUOTES to a folder of Yahoo chart JSON responses named by symbol (e.g. 8869.KL), then run `cargo test --locked -- --include-ignored`. The suite includes 32 offline tests and one optional feed test. The UI tests render egui frames without a Windows desktop. Native Windows network, tray, notifications and GPU presentation were not exercised.
 
 ## Automatic publishing
 

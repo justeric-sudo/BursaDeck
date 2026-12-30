@@ -124,6 +124,20 @@ fn primary(ui: &mut Ui, c: &Config, s: &str) -> bool {
 fn tab(ui: &mut Ui, a: &mut usize, k: usize, label: &str) {
     ui.selectable_value(a, k, RichText::new(label).strong());
 }
+fn interval_menu(ui: &mut Ui, c: &mut Config, id: &str) {
+    ComboBox::from_id_salt(id)
+        .width(86.0)
+        .height(350.0)
+        .selected_text(format!("{} sec", c.seconds))
+        .show_ui(ui, |ui| {
+            for seconds in INTERVALS {
+                ui.selectable_value(&mut c.seconds, seconds, format!("{seconds} sec"));
+            }
+        })
+        .response
+        .on_hover_text("Automatic refresh interval during and outside market hours");
+}
+
 struct App {
     editor: extras::Editor,
     updates: extras::Updates,
@@ -265,7 +279,8 @@ ui.horizontal_wrapped(|ui|{
 ui.strong("BURSA MALAYSIA   /   MYR");
 ui.colored_label(green(light),format!("Schedule · {status}")).on_hover_text("Estimated using MYT and editable closure dates. Special sessions may differ.");
 ui.label(t.format("%d %b %Y   %H:%M:%S MYT").to_string());
-let wait=s.next.saturating_duration_since(Instant::now()).as_secs()+1;
+interval_menu(ui,&mut s.cfg,"header_interval");
+let wait=if old.seconds!=s.cfg.seconds && !s.limited{s.cfg.seconds}else{s.next.saturating_duration_since(Instant::now()).as_secs_f64().ceil() as u64};
 ui.label(if s.limited{format!("Rate limited · retry in {wait}s")}else if s.paused{"Paused".into()}else if s.busy{"Updating quotes".into()}else{format!("Refresh in {wait}s")});
 if s.last>0{ui.label(format!("Last received {}",myt(s.last).format("%H:%M:%S")));}
 ui.label("Yahoo Finance · may be delayed");
@@ -285,8 +300,8 @@ self.editor.show(ui,&mut s,&self.selected);
             if old.top != s.cfg.top {
                 level(ctx, s.cfg.top)
             }
-            if old.seconds != s.cfg.seconds || old.slow != s.cfg.slow {
-                s.force = !s.paused
+            if old.seconds != s.cfg.seconds && !s.limited {
+                s.next = Instant::now() + Duration::from_secs(s.cfg.seconds);
             }
             #[cfg(windows)]
             tray::HIDE.store(s.cfg.minimize, std::sync::atomic::Ordering::SeqCst);
@@ -1118,7 +1133,7 @@ ui.separator();
 ui.horizontal_wrapped(|ui|{
 ui.checkbox(&mut c.top,"Always on top");ui.checkbox(&mut c.minimize,"Minimize to tray");
 });
-ui.horizontal_wrapped(|ui|{ui.label("Refresh every");ui.add(DragValue::new(&mut c.seconds).range(15..=3600).suffix(" seconds"));ui.checkbox(&mut c.slow,"Use at least 5 minutes outside trading hours");});
+ui.horizontal_wrapped(|ui|{ui.label("Refresh every");interval_menu(ui,c,"settings_interval");ui.weak("Applies throughout the day, including outside trading hours.");});
 ui.collapsing("Market holidays · editable MYT dates",|ui|{
 ui.label("Full closures, YYYY-MM-DD separated by spaces. Includes estimated 2027 dates. Update for special closures and later years.");
 ui.add(TextEdit::multiline(&mut c.holidays).desired_width(f32::INFINITY));});
@@ -1191,6 +1206,55 @@ mod ui_tests {
     fn sample() -> Quote {
         let raw = serde_json::json!({"chart":{"result":[{"meta":{"symbol":"8869.KL","currency":"MYR"},"timestamp":[now()-86400,now()],"indicators":{"quote":[{"open":[1,1],"high":[1.03,1.17],"low":[0.99,0.98],"close":[1,1.12]}]}}]}});
         parse(raw.to_string().as_bytes(), "8869.KL").unwrap()
+    }
+    #[test]
+    fn interval_dropdown() {
+        let state = State::new();
+        let mut app = App::new(Arc::new(Mutex::new(state)));
+        let ctx = Context::default();
+        typography::install(&ctx);
+        let frame = |app: &mut App, events| {
+            ctx.run(
+                RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1200., 714.))),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| app.frame(ctx),
+            )
+        };
+        let pos = |output: &FullOutput, title: &str| {
+            output
+                .shapes
+                .iter()
+                .find_map(|s| match &s.shape {
+                    Shape::Text(t) if t.galley.text() == title => {
+                        Some(t.pos + t.galley.size() / 2.)
+                    }
+                    _ => None,
+                })
+                .unwrap_or_else(|| panic!("missing {title}"))
+        };
+        let click = |app: &mut App, point| {
+            for pressed in [true, false] {
+                let _ = frame(app, vec![Event::PointerMoved(point), Event::PointerButton {
+                    pos: point, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE,
+                }]);
+            }
+        };
+        let _ = frame(&mut app, vec![]);
+        let header = frame(&mut app, vec![]);
+        click(&mut app, pos(&header, "30 sec"));
+        let _ = frame(&mut app, vec![]);
+        let menu = frame(&mut app, vec![]);
+        for seconds in INTERVALS {
+            pos(&menu, &format!("{seconds} sec"));
+        }
+        click(&mut app, pos(&menu, "15 sec"));
+        assert_eq!(app.state.lock().unwrap().cfg.seconds, 15);
+        app.page = 4;
+        let settings = frame(&mut app, vec![]);
+        assert!(settings.shapes.iter().filter(|s| matches!(&s.shape, Shape::Text(t) if t.galley.text()=="15 sec")).count() >= 2);
     }
     #[test]
     fn pinned_watchlist() {
