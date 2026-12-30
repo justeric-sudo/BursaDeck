@@ -95,7 +95,8 @@ pub struct Config {
     pub text_size: u8,
     pub chart: crate::chart::Mode,
     pub bold_text: bool,
-    pub style: u8,
+    #[serde(rename = "style", default, skip_serializing)]
+    legacy_style: u8,
     pub palette: usize,
     pub top: bool,
     pub cols: Vec<Column>,
@@ -109,6 +110,18 @@ fn refresh_interval(seconds: u64) -> u64 {
 }
 
 impl Config {
+    fn upgrade_theme(&mut self) -> bool {
+        let changed = self.legacy_style != 0 || self.palette >= theme::NAMES.len();
+        if self.legacy_style != 0 {
+            self.light = true;
+            self.legacy_style = 0;
+        }
+        if self.palette >= theme::NAMES.len() {
+            self.palette = 0;
+        }
+        changed
+    }
+
     fn upgrade_watchlist(&mut self) -> bool {
         if self.sunway_added {
             return false;
@@ -127,7 +140,7 @@ impl Default for Config {
     fn default() -> Self {
         Self{
 positions:Default::default(),averages:[false;3],updates:true,sunway_added:true,stocks:LIST.iter().map(|&(s,n)|Stock{code:s.into(),name:n.into()}).collect(),
-alerts:vec![],seconds:30,light:false,text_size:15,chart:crate::chart::Mode::Line,bold_text:false,style:0,palette:0,top:false,minimize:true,
+alerts:vec![],seconds:30,light:false,text_size:15,chart:crate::chart::Mode::Line,bold_text:false,legacy_style:0,palette:0,top:false,minimize:true,
 cols:(0..HEAD.len()).map(|id|Column{id,width:if id==3||id==8{104.}else{86.},visible:!matches!(id,11|12)}).collect(),
 holidays:"2026-12-25 2027-01-01 2027-01-22 2027-02-01 2027-02-08 2027-02-24 2027-03-10 2027-03-11 2027-05-17 2027-05-20 2027-06-07 2027-06-08 2027-08-16 2027-08-31 2027-09-16 2027-10-28".into()
 }
@@ -217,11 +230,7 @@ impl State {
         if let Some(mut c) = loaded {
             c.positions
                 .retain(|code, p| p.valid() && c.stocks.iter().any(|x| x.code == *code));
-            c.style = c.style.min(2);
-            c.palette = c.palette.min(5);
-            if c.style != 0 {
-                c.light = true
-            }
+            let theme_changed = c.upgrade_theme();
             c.text_size = c.text_size.clamp(14, 18);
             let interval = refresh_interval(c.seconds);
             let migrated = c.seconds != interval;
@@ -232,7 +241,7 @@ impl State {
                 .retain(|a| symbol(&a.code).as_ref() == Some(&a.code));
             let updated = c.upgrade_watchlist();
             s.cfg = c;
-            if updated || recovery || migrated {
+            if updated || recovery || migrated || theme_changed {
                 s.save();
                 if recovery && s.disk.is_empty() {
                     s.message = "Settings recovered from backup.".into();
@@ -377,6 +386,20 @@ pub fn start(state: Shared, ctx: eframe::egui::Context) {
 #[cfg(test)]
 mod upgrades {
     use super::*;
+    #[test]
+    fn legacy_themes_keep_color_and_interval() {
+        for style in [1, 2] {
+            let mut cfg: Config = serde_json::from_value(serde_json::json!({
+                "style": style, "palette": 4, "light": false, "seconds": 45
+            })).unwrap();
+            assert!(cfg.upgrade_theme());
+            assert!(cfg.light);
+            assert_eq!((cfg.palette, cfg.seconds), (4, 45));
+            assert!(!cfg.upgrade_theme());
+            assert!(serde_json::to_value(&cfg).unwrap().get("style").is_none());
+        }
+    }
+
     #[test]
     fn interval_bounds_and_migration() {
         assert_eq!(Config::default().seconds, 30);

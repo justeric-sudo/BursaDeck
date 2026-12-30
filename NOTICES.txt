@@ -1,4 +1,4 @@
-ReelWatch 0.3.0-beta.3 | Third-party components for the Windows GNU x64 build
+ReelWatch 0.3.0 | Third-party components for the Windows GNU x64 build
 Package, version and declared license. Identical license texts are grouped.
 
 ab_glyph v0.2.33 Apache-2.0

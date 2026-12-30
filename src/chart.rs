@@ -139,7 +139,7 @@ impl<'a> Plot<'a> {
                         pos2(x, (y + open) * 0.5),
                         vec2((step * 0.68).clamp(1., 18.), (open - y).abs().max(1.5)),
                     );
-                    p.vline(x, self.y(r, *h)..=self.y(r, *l), Stroke::new(1., col));
+                    p.vline(x, self.y(r, *h)..=self.y(r, *l), Stroke::new(1_f32, col));
                     p.rect_filled(body, 0., col);
                 } else {
                     p.circle_filled(pos2(x, y), 1.5, tone(0., light));
@@ -170,7 +170,7 @@ impl<'a> Plot<'a> {
         if pts.len() > 1 {
             p.add(Shape::line(
                 pts,
-                Stroke::new(if mini { 1.6 } else { 2.2 }, color),
+                Stroke::new(if mini { 1.6_f32 } else { 2.2_f32 }, color),
             ));
         }
         p.circle_filled(tip, if mini { 2. } else { 3.6 }, color);

@@ -116,7 +116,7 @@ fn primary(ui: &mut Ui, c: &Config, s: &str) -> bool {
                 .strong()
                 .color(if c.light { Color32::WHITE } else { INK }),
         )
-        .fill(theme::colors(c)[2])
+        .fill(theme::accent(c))
         .min_size(vec2(90., 30.)),
     )
     .clicked()
@@ -227,7 +227,7 @@ impl App {
             Color32::from_rgb(37, 54, 76)
         };
         theme::apply(&mut v, &s.cfg);
-        let accent = theme::colors(&s.cfg)[2];
+        let accent = theme::accent(&s.cfg);
         ctx.set_visuals(v);
         typography::apply(ctx, &s.cfg);
         if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL | Modifiers::SHIFT, Key::D)) {
@@ -254,7 +254,6 @@ impl App {
         CentralPanel::default().frame(Frame::central_panel(&ctx.style()).inner_margin(18)).show(ctx,|ui|{
 ui.spacing_mut().item_spacing=vec2(9.,8.);ui.spacing_mut().button_padding=vec2(11.,7.);
 let compact=ui.available_width()<1180.;
-if s.cfg.style>0{theme::header(ui,&s.cfg);}
 let mut brand=|ui:&mut Ui|{
 let logo=self.logo.get_or_insert_with(||ctx.load_texture("ReelWatch",ColorImage::from_rgba_unmultiplied([128,128],include_bytes!("../assets/ReelWatch.rgba")),TextureOptions::LINEAR));
 ui.image((logo.id(),vec2(32.,32.)));
@@ -265,7 +264,7 @@ let tabs=|ui:&mut Ui,page:&mut usize|{
 for (i,n)in [(0,"Dashboard"),(1,"Details"),(5,"Portfolio"),(2,"Watchlist"),(3,"Alerts"),(4,"Settings")]{tab(ui,page,i,n)}
 };
 ui.horizontal(|ui|{
-if s.cfg.style==0{brand(ui);}
+brand(ui);
 if !compact{tabs(ui,&mut self.page)}
 
 ui.with_layout(Layout::right_to_left(Align::Center),|ui|{
@@ -350,12 +349,8 @@ self.editor.show(ui,&mut s,&self.selected);
             for (i, u) in cols.iter_mut().enumerate() {
                 Frame::new()
                     .fill(u.visuals().extreme_bg_color)
-                    .stroke(if s.cfg.style == 0 {
-                        Stroke::NONE
-                    } else {
-                        Stroke::new(1., theme::colors(&s.cfg)[3])
-                    })
-                    .corner_radius(if s.cfg.style == 1 { 0 } else { 9 })
+                    .stroke(theme::card_stroke(&s.cfg))
+                    .corner_radius(9)
                     .inner_margin(14)
                     .show(u, |ui| {
                         ui.set_width(ui.available_width());
@@ -474,7 +469,7 @@ self.editor.show(ui,&mut s,&self.selected);
                 painter.hline(
                     head.x_range(),
                     head.bottom() - 1.,
-                    Stroke::new(1., text.gamma_multiply(0.24)),
+                    Stroke::new(1_f32, text.gamma_multiply(0.24)),
                 );
                 painter.text(
                     pos2(pinned + 10., head.center().y),
@@ -529,7 +524,7 @@ self.editor.show(ui,&mut s,&self.selected);
                     painter.vline(
                         end - 2.,
                         head.y_range().shrink(10.),
-                        Stroke::new(1., text.gamma_multiply(0.35)),
+                        Stroke::new(1_f32, text.gamma_multiply(0.35)),
                     );
                     if h.drag_started() {
                         self.resize = Some((id, c.width))
@@ -555,7 +550,7 @@ self.editor.show(ui,&mut s,&self.selected);
                     let bg = ui.visuals().extreme_bg_color;
                     painter.rect_filled(
                         r.shrink2(vec2(0., 1.)),
-                        if s.cfg.style == 1 { 0. } else { 4. },
+                        4.,
                         if resp.hovered() {
                             ui.visuals().selection.bg_fill
                         } else if idx % 2 == 0 {
@@ -687,7 +682,7 @@ self.editor.show(ui,&mut s,&self.selected);
                 painter.vline(
                     divider - 1.,
                     body.y_range(),
-                    Stroke::new(1., text.gamma_multiply(0.12)),
+                    Stroke::new(1_f32, text.gamma_multiply(0.12)),
                 );
                 if stocks.is_empty() {
                     ui.label("No matching stocks. Clear the filter or add a stock.");
@@ -791,7 +786,7 @@ self.editor.show(ui,&mut s,&self.selected);
             p.hline(
                 plot.x_range(),
                 y,
-                Stroke::new(1., text.gamma_multiply(0.12)),
+                Stroke::new(1_f32, text.gamma_multiply(0.12)),
             );
             p.text(
                 pos2(plot.left() - 6., y),
@@ -808,7 +803,7 @@ self.editor.show(ui,&mut s,&self.selected);
                 .map(|(i, v)| pos2(graph.x(plot, i), graph.y(plot, v)))
                 .collect();
             if line.len() > 1 {
-                p.add(Shape::line(line, Stroke::new(1.75, color)));
+                p.add(Shape::line(line, Stroke::new(1.75_f32, color)));
             } else if let Some(point) = line.first() {
                 p.circle_filled(*point, 2., color);
             }
@@ -832,9 +827,9 @@ self.editor.show(ui,&mut s,&self.selected);
             p.vline(
                 x,
                 plot.y_range(),
-                Stroke::new(1., text.gamma_multiply(0.55)),
+                Stroke::new(1_f32, text.gamma_multiply(0.55)),
             );
-            p.circle_stroke(pos2(x, y), 4., Stroke::new(1.5, text));
+            p.circle_stroke(pos2(x, y), 4., Stroke::new(1.5_f32, text));
             let date = myt(q.dates[start + i]).format("%d %b %Y").to_string();
             let mut label = match (graph.mode, q.candles.get(start + i)) {
                 (chart::Mode::Candlesticks, Some(Some([o, h, l]))) => format!(
@@ -1448,10 +1443,10 @@ mod ui_tests {
             );
         }
         let mut app = App::new(Arc::new(Mutex::new(state)));
-        for (style, light) in [(0, false), (0, true), (1, true), (2, true)] {
+        for (palette, light) in [(0, false), (0, true), (6, false), (6, true), (7, true), (8, false), (9, true)] {
             {
                 let mut s = app.state.lock().unwrap();
-                s.cfg.style = style;
+                s.cfg.palette = palette;
                 s.cfg.light = light;
             }
             for (width, height, size, bold) in [
@@ -1499,6 +1494,11 @@ mod ui_tests {
                         )),
                         "{page} {labels:?}"
                     );
+                    if page == 4 {
+                        for label in ["Dark", "Light", "Pop Art", "Green & Purple"] {
+                            assert!(labels.iter().any(|l| l.trim() == label), "Missing {label}");
+                        }
+                    }
                     assert!(labels.contains(&"Exit"));
                     assert!(!ctx
                         .tessellate(output.shapes, output.pixels_per_point)
@@ -1509,10 +1509,10 @@ mod ui_tests {
     }
     #[test]
     fn exit_closes_window() {
-        for style in 0..=2 {
+        for light in [false, true] {
             let mut state = State::new();
-            state.cfg.style = style;
-            state.cfg.light = style > 0;
+            state.cfg.palette = 6;
+            state.cfg.light = light;
             let mut app = App::new(Arc::new(Mutex::new(state)));
             let ctx = Context::default();
             typography::install(&ctx);
@@ -1556,11 +1556,11 @@ mod ui_tests {
     fn preferences() {
         let old: Config = serde_json::from_str(r#"{"light":true,"seconds":45}"#).unwrap();
         assert_eq!((old.text_size, old.bold_text), (15, false));
-        assert!(old.light && old.style == 0 && old.palette == 0 && old.seconds == 45);
-        for style in 0..=2 {
-            for palette in 0..6 {
+        assert!(old.light && old.palette == 0 && old.seconds == 45);
+        for light in [false, true] {
+            for palette in 0..theme::NAMES.len() {
                 let mut c = old.clone();
-                c.style = style;
+                c.light = light;
                 c.palette = palette;
                 let copy: Config =
                     serde_json::from_slice(&serde_json::to_vec(&c).unwrap()).unwrap();

@@ -1,17 +1,12 @@
-# ReelWatch 0.3.0-beta.3
+# ReelWatch 0.3.0
 
-## Beta 3 changes
+ReelWatch is a portable Windows x64 dashboard for monitoring Bursa Malaysia stocks, alerts and portfolio performance. [Download the latest stable build](https://github.com/justeric-sudo/ReelWatch-Rust/releases/latest).
 
-Choose an interval beside the refresh countdown or in Settings. Both dropdowns share one saved preference. The new timer starts when you make a selection. Paused monitoring remains paused. Older custom values round up to the next available option, capped at 60 seconds.
+## Changes in 0.3.0
 
-## Beta 2 changes
-
-The Windows executable now carries product and version metadata. The developer report includes separate manual checks for portfolio totals and moving averages. Press Ctrl+Shift+D to open it. The report excludes holding details.
-
-## Testing the beta
-
-Keep v0.2.8 in its own folder. Extract this beta separately. To try existing preferences, close ReelWatch first and copy the config and cache folders into the beta folder. Older versions may discard new fields when saving.
-
+- **Appearance** — Choose Dark or Light, then pick a standard color or a two-color Pop Art combination. Existing legacy layouts migrate to Light with the saved palette. Green and red price movements remain independent of the interface colors.
+- **Refresh** — Choose 15 to 60 seconds in five-second steps beside the countdown or in Settings. Both menus share one saved preference. Older custom values round up to the next option, capped at 60 seconds.
+- **Diagnostics** — Press Ctrl+Shift+D to check Windows integration and record manual portfolio and moving average checks. The report excludes holding details.
 - **Portfolio** — Choose a watchlist stock, enter whole shares and average cost per share in RM, then save. Saving again replaces the position. Unrealized profit or loss uses the latest available price and excludes fees and dividends. Unpriced holdings are omitted from totals. Check quote dates and cached prices. Clear the holding before removing or changing its stock code.
 - **Details** — Switch between candlesticks, line and area by clicking the plot. Toggle MA20, MA50 and MA200 separately and hover to read the values. Each simple average uses a full window of available daily closes, including history before the displayed range.
 - **Alerts** — Select a percentage rule for quick ±3% and ±5% presets. You can still enter custom prices or percentages.
@@ -65,7 +60,7 @@ If the window cannot open, report any startup error text or Windows warning inst
 
 ## Appearance and exit
 
-Choose ReelWatch dark, ReelWatch light, Classic retro or Platinum-inspired under Settings. Each supports Theme default, Ocean blue, Sage green, Warm sand, Dusty plum and Slate. The style and palette are saved automatically. Stock movement colors remain independent. Use Exit at the upper right to close the application and stop monitoring. Minimize keeps monitoring active.
+Settings offers Dark and Light. Standard choices include Theme default, Ocean blue, Sage green, Warm sand, Dusty plum and Slate. Pop Art offers Green & Purple, Purple & Green, Pink & Cyan and Orange & Blue. The first color highlights the brand and primary buttons. The second accents the market summary cards and interactive controls. Changes save automatically. Use Exit at the upper right to close the application and stop monitoring. Minimize keeps monitoring active.
 
 ## Monitor stocks
 
@@ -91,7 +86,7 @@ Settings, watchlist and alert rules are stored together in config/settings.json 
 
 Built with Rust 1.92 and eframe 0.31.1. On Windows x64 with the Rust toolchain and native linker and Windows SDK rc.exe on PATH, run `cargo build --locked --release`. For Linux cross-compilation use MinGW-w64 with windres (set RC_CC=cpp if required) and add `--target x86_64-pc-windows-gnu`. The source includes Cargo.lock and dependency notices.
 
-Run `cargo test --locked` for offline tests. For the optional feed test, set QUOTES to a folder of Yahoo chart JSON responses named by symbol (e.g. 8869.KL), then run `cargo test --locked -- --include-ignored`. The suite includes 32 offline tests and one optional feed test. The UI tests render egui frames without a Windows desktop. Native Windows network, tray, notifications and GPU presentation were not exercised.
+Run `cargo test --locked` for offline tests. For the optional feed test, set QUOTES to a folder of Yahoo chart JSON responses named by symbol (e.g. 8869.KL), then run `cargo test --locked -- --include-ignored`. The suite includes 34 offline tests and one optional feed test. The UI tests render egui frames without a Windows desktop. Native Windows network, tray, notifications and GPU presentation were not exercised.
 
 ## Automatic publishing
 
