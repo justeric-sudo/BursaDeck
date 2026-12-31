@@ -55,7 +55,7 @@ const LIST: [(&str, &str); 12] = [
     ("7195.KL", "BNASTRA"),
     ("0245.KL", "MNHLDG"),
     ("5296.KL", "MRDIY"),
-    ("5272.KL", "Ranhill"),
+    ("5272.KL", "RANHILL"),
     ("5337.KL", "ECOSHOP"),
     ("5347.KL", "TENAGA"),
     ("5183.KL", "PCHEM"),

@@ -945,7 +945,8 @@ self.editor.show(ui,&mut s,&self.selected);
         });
         ui.label("Hover over the chart for daily prices. The open falls back to the previous close when unavailable.");
     }
-    fn put(&mut self, s: &mut State, x: Stock) {
+    fn put(&mut self, s: &mut State, mut x: Stock) {
+        x.normalize_ranhill();
         if s.cfg
             .stocks
             .iter()

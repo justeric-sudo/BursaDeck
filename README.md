@@ -1,4 +1,4 @@
-# BursaDeck 0.4.1
+# BursaDeck 0.4.2
 
 **Malaysian Stock Monitor & Portfolio Dashboard** by Apogee Technology
 
@@ -7,6 +7,10 @@ BursaDeck is a portable Windows x64 app built in Rust. Track Bursa Malaysia stoc
 [Download the latest stable build](https://github.com/justeric-sudo/BursaDeck/releases/latest)
 
 BursaDeck is an independent open-source project. Bursa Malaysia Berhad does not sponsor or endorse it and has no affiliation with the project.
+
+## Changes in 0.4.2
+
+The default and saved watchlists now display **RANHILL** for **5272.KL**. Custom aliases and holdings are preserved.
 
 ## Changes in 0.4.1
 
@@ -111,7 +115,7 @@ Pull requests, unchanged versions, downgrades and forced pushes do not publish a
 
 ## Code signing policy
 
-Version 0.4.1 is **unsigned**. The maintainer [justeric-sudo](https://github.com/justeric-sudo) is responsible for authoring, reviewing external changes and approving any future signing requests. Only BursaDeck.exe built from reviewed project source may be submitted. The SignPath Foundation application has been submitted. Signing remains disabled pending approval and configuration.
+Version 0.4.2 is **unsigned**. The maintainer [justeric-sudo](https://github.com/justeric-sudo) is responsible for authoring, reviewing external changes and approving any future signing requests. Only BursaDeck.exe built from reviewed project source may be submitted. The SignPath Foundation application has been submitted. Signing remains disabled pending approval and configuration.
 
 For releases that explicitly confirm a Foundation signature, the following attribution applies. Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 

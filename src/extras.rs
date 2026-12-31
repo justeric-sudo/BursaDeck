@@ -60,6 +60,7 @@ fn merge(stocks: &mut Vec<Stock>, bytes: &[u8]) -> Result<usize, &'static str> {
     for x in &mut entries {
         x.code = symbol(&x.code).ok_or("Invalid Bursa symbol")?;
         x.name = x.name.trim().to_string();
+        x.normalize_ranhill();
         if x.name.is_empty() || x.name.chars().count() > 160 || x.name.chars().any(char::is_control)
         {
             return Err("Invalid stock name");

@@ -12,6 +12,17 @@ pub struct Stock {
     pub code: String,
     pub name: String,
 }
+impl Stock {
+    pub fn normalize_ranhill(&mut self) -> bool {
+        if self.code == "5272.KL" && self.name != "RANHILL"
+            && self.name.eq_ignore_ascii_case("RANHILL")
+        {
+            self.name.make_ascii_uppercase();
+            return true;
+        }
+        false
+    }
+}
 pub fn search_results(b: &[u8]) -> Result<Vec<Stock>, String> {
     let v: serde_json::Value = serde_json::from_slice(b).map_err(|_| "Invalid response")?;
     Ok(v["quotes"]
@@ -23,10 +34,12 @@ pub fn search_results(b: &[u8]) -> Result<Vec<Stock>, String> {
             if !code.ends_with(".KL") {
                 return None;
             }
-            Some(Stock {
+            let mut stock = Stock {
                 code: symbol(code)?,
                 name: q["shortname"].as_str().unwrap_or(code).into(),
-            })
+            };
+            stock.normalize_ranhill();
+            Some(stock)
         })
         .collect())
 }
@@ -124,8 +137,12 @@ impl Config {
     }
 
     fn upgrade_watchlist(&mut self) -> bool {
+        let mut changed = false;
+        for stock in &mut self.stocks {
+            changed |= stock.normalize_ranhill();
+        }
         if self.sunway_added {
-            return false;
+            return changed;
         }
         if !self.stocks.iter().any(|s| s.code == "5211.KL") {
             self.stocks.push(Stock {
@@ -428,6 +445,19 @@ mod upgrades {
         let mut saved: Config = serde_json::from_slice(&serde_json::to_vec(&cfg).unwrap()).unwrap();
         assert!(!saved.upgrade_watchlist());
         assert_eq!(saved.stocks.len(), 1);
+    }
+    #[test]
+    fn ranhill_label_migrates_once() {
+        let mut cfg = Config::default();
+        let i = cfg.stocks.iter().position(|s| s.code == "5272.KL").unwrap();
+        assert_eq!(cfg.stocks[i].name, "RANHILL");
+        cfg.stocks[i].name = "Ranhill".into();
+        assert!(cfg.upgrade_watchlist());
+        assert_eq!(cfg.stocks[i].name, "RANHILL");
+        assert!(!cfg.upgrade_watchlist());
+        cfg.stocks[i].name = "My Ranhill".into();
+        assert!(!cfg.upgrade_watchlist());
+        assert_eq!(cfg.stocks[i].name, "My Ranhill");
     }
     #[test]
     fn preserve_existing() {

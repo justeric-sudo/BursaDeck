@@ -1,6 +1,6 @@
 [package]
 name="bursadeck"
-version="0.4.1"
+version="0.4.2"
 description="Portable Malaysian stock monitor and portfolio dashboard for Windows"
 repository="https://github.com/justeric-sudo/BursaDeck"
 edition="2021"

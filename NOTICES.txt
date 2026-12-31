@@ -1,4 +1,4 @@
-BursaDeck 0.4.1 | Third-party components for the Windows x64 build
+BursaDeck 0.4.2 | Third-party components for the Windows x64 build
 Package, version and declared license. Identical license texts are grouped.
 
 ab_glyph v0.2.33 Apache-2.0
