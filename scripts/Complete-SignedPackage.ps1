@@ -14,14 +14,14 @@ if ($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate -or
 }
 $version = (cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
 $info = (Get-Item -LiteralPath $Executable).VersionInfo
-if ($info.ProductName -cne 'ReelWatch' -or $info.ProductVersion -cne $version -or
-    $info.FileVersion -cne $version -or $info.OriginalFilename -cne 'ReelWatch.exe') {
+if ($info.ProductName -cne 'BursaDeck' -or $info.ProductVersion -cne $version -or
+    $info.FileVersion -cne $version -or $info.OriginalFilename -cne 'BursaDeck.exe') {
     throw 'Signed executable metadata mismatch.'
 }
 $stage = New-Item -ItemType Directory -Path "target/signed-stage-$([guid]::NewGuid())"
-Copy-Item -LiteralPath $Executable -Destination "$stage/ReelWatch.exe"
+Copy-Item -LiteralPath $Executable -Destination "$stage/BursaDeck.exe"
 Copy-Item README.md,LICENSE,NOTICES.txt -Destination $stage
-$name = "ReelWatch-$version-Windows-x64-Portable.zip"
+$name = "BursaDeck-$version-Windows-x64-Portable.zip"
 Compress-Archive -Path "$stage/*" -DestinationPath "target/dist/$name" -Force
 $hash = (Get-FileHash "target/dist/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
 "$hash  $name" | Set-Content -Encoding ascii target/dist/SHA256SUMS.txt

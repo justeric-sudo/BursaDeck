@@ -177,6 +177,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
 
 [[package]]
+name = "bursadeck"
+version = "0.4.0"
+dependencies = [
+ "chrono",
+ "eframe",
+ "raw-window-handle",
+ "serde",
+ "serde_json",
+ "windows-sys 0.52.0",
+]
+
+[[package]]
 name = "bytemuck"
 version = "1.25.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1887,18 +1899,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "580c875845b41ecb1564ad1ae4703044cef774145e3d7a94dc2b3fa7c97868fd"
 dependencies = [
  "bitflags 2.13.3",
-]
-
-[[package]]
-name = "reelwatch"
-version = "0.3.0"
-dependencies = [
- "chrono",
- "eframe",
- "raw-window-handle",
- "serde",
- "serde_json",
- "windows-sys 0.52.0",
 ]
 
 [[package]]

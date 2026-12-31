@@ -77,7 +77,7 @@ pub fn transfer(ui: &mut Ui, s: &mut State, notice: &mut String) {
     ui.horizontal_wrapped(|ui| {
         if ui
             .button("Export watchlist")
-            .on_hover_text("Saves stock names and codes beside ReelWatch.exe")
+            .on_hover_text("Saves stock names and codes beside BursaDeck.exe")
             .clicked()
         {
             let name = format!("watchlist-{}.json", now());
@@ -85,7 +85,7 @@ pub fn transfer(ui: &mut Ui, s: &mut State, notice: &mut String) {
                 dir().join(&name),
                 &serde_json::to_vec_pretty(&s.cfg.stocks).unwrap(),
             ) {
-                Ok(()) => format!("Saved {name} beside ReelWatch.exe"),
+                Ok(()) => format!("Saved {name} beside BursaDeck.exe"),
                 Err(_) => "Cannot write watchlist file".into(),
             }
         }
@@ -105,7 +105,7 @@ pub fn transfer(ui: &mut Ui, s: &mut State, notice: &mut String) {
                     }
                     Err(e) => e.into(),
                 },
-                None => "Place watchlist.json (up to 1 MB) beside ReelWatch.exe.".into(),
+                None => "Place watchlist.json (up to 1 MB) beside BursaDeck.exe.".into(),
             }
         }
         ui.weak("Import merges codes from the app folder.");
@@ -289,7 +289,7 @@ impl Updates {
                 Ok(tag) => match newer(&tag, env!("CARGO_PKG_VERSION")) {
                     Some(true) => {
                         self.available = true;
-                        format!("ReelWatch {tag} available")
+                        format!("BursaDeck {tag} available")
                     }
                     Some(false) => format!("Latest stable release is {tag}"),
                     None => "Invalid GitHub release tag".into(),
@@ -302,7 +302,7 @@ impl Updates {
                 ui.strong(&self.status);
                 ui.hyperlink_to(
                     "View release",
-                    "https://github.com/justeric-sudo/ReelWatch-Rust/releases/latest",
+                    "https://github.com/justeric-sudo/BursaDeck/releases/latest",
                 );
                 if ui.small_button("Dismiss").clicked() {
                     self.available = false;

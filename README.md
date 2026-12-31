@@ -1,6 +1,16 @@
-# ReelWatch 0.3.0
+# BursaDeck 0.4.0
 
-ReelWatch is a portable Windows x64 dashboard for monitoring Bursa Malaysia stocks, alerts and portfolio performance. [Download the latest stable build](https://github.com/justeric-sudo/ReelWatch-Rust/releases/latest).
+**Malaysian Stock Monitor & Portfolio Dashboard** by Apogee Technology
+
+BursaDeck is a portable Windows x64 app built in Rust. Track Bursa Malaysia stocks, set price alerts, explore interactive charts with moving averages and monitor portfolio performance.
+
+[Download the latest stable build](https://github.com/justeric-sudo/BursaDeck/releases/latest)
+
+BursaDeck is an independent open-source project. Bursa Malaysia Berhad does not sponsor or endorse it and has no affiliation with the project.
+
+## Upgrading from ReelWatch
+
+Version 0.4.0 introduces the BursaDeck name. Exit ReelWatch completely, including the tray icon. Back up your portable folder, then extract the ZIP into that same folder. Keep `config` and `cache` in place so BursaDeck can read your watchlist, portfolio, alerts and preferences. Launch `BursaDeck.exe` and update any shortcuts that pointed to `ReelWatch.exe`. Run only one version at a time.
 
 ## Changes in 0.3.0
 
@@ -10,13 +20,13 @@ ReelWatch is a portable Windows x64 dashboard for monitoring Bursa Malaysia stoc
 - **Portfolio** — Choose a watchlist stock, enter whole shares and average cost per share in RM, then save. Saving again replaces the position. Unrealized profit or loss uses the latest available price and excludes fees and dividends. Unpriced holdings are omitted from totals. Check quote dates and cached prices. Clear the holding before removing or changing its stock code.
 - **Details** — Switch between candlesticks, line and area by clicking the plot. Toggle MA20, MA50 and MA200 separately and hover to read the values. Each simple average uses a full window of available daily closes, including history before the displayed range.
 - **Alerts** — Select a percentage rule for quick ±3% and ±5% presets. You can still enter custom prices or percentages.
-- **Watchlist** — Export writes a timestamped JSON file with names and codes only. To merge a list, copy the exported file beside ReelWatch.exe as watchlist.json and click Import watchlist.json. Existing codes are kept. The file limit is 1 MB with up to 200 new stocks per import.
+- **Watchlist** — Export writes a timestamped JSON file with names and codes only. To merge a list, copy the exported file beside BursaDeck.exe as watchlist.json and click Import watchlist.json. Existing codes are kept. The file limit is 1 MB with up to 200 new stocks per import.
 - **Settings** — Startup checks for the latest stable release via api.github.com. Disable this in Settings or check manually. No watchlist or portfolio data is sent to GitHub. Installation is manual.
 - **Recovery** — The previous readable settings are backed up to config/settings.bak. Missing or unreadable settings are recovered from that backup when possible. Damaged files are preserved on save. Settings and backups include positions in plain text. Keep the folder private.
 
 ## Start on Windows 10 or 11 x64
 
-Extract the portable ZIP to a writable folder and open ReelWatch.exe. No setup, Python or API key is required. The app uses a graphics driver with OpenGL support. Check the release notes for the signing status of your build. Run one instance per folder. To upgrade from an earlier version, close the old app and replace ReelWatch.exe in the same folder. Keep your config and cache folders.
+Extract the portable ZIP to a writable folder and open BursaDeck.exe. No setup, Python or API key is required. The app uses a graphics driver with OpenGL support. Check the release notes for the signing status of your build. Run one instance per folder. To upgrade from an earlier BursaDeck version, close the old app and replace BursaDeck.exe in the same folder. Keep your config and cache folders.
 
 ## Changes in 0.2.8
 
@@ -49,7 +59,7 @@ Inter Regular and Bold are embedded. The default is Standard (15 points). Settin
 
 1. With the app focused, press Ctrl+Shift+D. Alternatively, double-click the version line at the bottom of Settings.
 2. Select Run tests. Allow the two Yahoo checks to finish. These use 8869.KL and MAYBANK regardless of your watchlist. A rate-limit cooldown can skip network checks.
-3. Confirm whether graphics look right and the test notification appeared. With minimize-to-tray enabled, select **Test tray restore** and click the ReelWatch system tray icon to restore. Mark anything you did not try as Not checked.
+3. Confirm whether graphics look right and the test notification appeared. With minimize-to-tray enabled, select **Test tray restore** and click the BursaDeck system tray icon to restore. Mark anything you did not try as Not checked.
 4. Review the report. Choose Copy report and paste into chat, or Save TXT to create a timestamped file beside the executable. Escape returns to the app.
 
 The report contains the app version, Windows build, OpenGL version, UI scale, check results, timings and your answers. It excludes personal paths, usernames, watchlist contents, alert values and raw server responses. Nothing uploads the report. Only share the displayed text or the saved report file.
@@ -96,20 +106,20 @@ Pull requests, unchanged versions, downgrades and forced pushes do not publish a
 
 ## Code signing policy
 
-Version 0.3.0 is **unsigned**. The maintainer [justeric-sudo](https://github.com/justeric-sudo) is responsible for authoring, reviewing external changes and approving any future signing requests. Only ReelWatch.exe built from reviewed project source may be submitted. The SignPath Foundation application has been submitted. Signing remains disabled pending approval and configuration.
+Version 0.4.0 is **unsigned**. The maintainer [justeric-sudo](https://github.com/justeric-sudo) is responsible for authoring, reviewing external changes and approving any future signing requests. Only BursaDeck.exe built from reviewed project source may be submitted. The SignPath Foundation application has been submitted. Signing remains disabled pending approval and configuration.
 
 For releases that explicitly confirm a Foundation signature, the following attribution applies. Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
 ### Activation after approval
 
-1. Enable MFA for the maintainer on GitHub and SignPath. Restrict signing to the Windows portable workflow on main and require manual release approval. Configure the default SignPath ZIP artifact to sign only ReelWatch.exe with product name ReelWatch and matching product and file versions.
+1. Enable MFA for the maintainer on GitHub and SignPath. Restrict signing to the Windows portable workflow on main and require manual release approval. Configure the default SignPath ZIP artifact to sign only BursaDeck.exe with product name BursaDeck and matching product and file versions.
 2. In GitHub Actions settings, store the submitter token as the secret `SIGNPATH_API_TOKEN`. Set repository variables `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_SIGNING_POLICY_SLUG` and `SIGNPATH_CERT_THUMBPRINT` (the approved signing certificate’s 40 hexadecimal thumbprint characters without spaces).
 3. Set `SIGNPATH_ENABLED` to `true` last. Test with a new numbered beta. Inspect the source revision and artifact before approving the pending request in SignPath within two hours. A failed signing request or verification stops publication. Update the expected certificate thumbprint when the certificate rotates.
 4. Confirm the signature on the extracted executable and check its timestamp, publisher and version. The workflow computes the ZIP checksum after signing. Existing releases stay unchanged.
 
 ### Privacy and removal
 
-ReelWatch requests price history for watchlist symbols and sends typed searches to [Yahoo Finance](https://legal.yahoo.com/us/en/yahoo/privacy/index.html). Developer tests request fixed sample symbols. Startup update checks contact [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) for the latest release. You can disable startup checks in Settings. These services receive normal connection details including your IP address. Portfolio quantities and cost bases stay in local files. Diagnostics are copied or saved only on request.
+BursaDeck requests price history for watchlist symbols and sends typed searches to [Yahoo Finance](https://legal.yahoo.com/us/en/yahoo/privacy/index.html). Developer tests request fixed sample symbols. Startup update checks contact [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) for the latest release. You can disable startup checks in Settings. These services receive normal connection details including your IP address. Portfolio quantities and cost bases stay in local files. Diagnostics are copied or saved only on request.
 
 To remove the app, exit it and delete its portable folder after saving any settings or exports you want to keep.
 
@@ -117,8 +127,8 @@ To remove the app, exit it and delete its portable folder after saving any setti
 
 With PowerShell 7.3 or later, Rust for x64 MSVC, Visual Studio C++ Build Tools and the Windows SDK, run `./scripts/Build-Windows.ps1`. It runs the offline tests and creates a portable ZIP and SHA256SUMS.txt under target/dist. The default package is unsigned.
 
-For a signed local build, pass `-CertificateThumbprint` and `-TimestampUrl` with your own code-signing certificate in the current user's Windows certificate store and your provider's timestamp service. The script requires a valid signature and timestamp before packaging. Keep private keys and passwords out of the repository. Verify the extracted executable with `Get-AuthenticodeSignature .\ReelWatch.exe`.
+For a signed local build, pass `-CertificateThumbprint` and `-TimestampUrl` with your own code-signing certificate in the current user's Windows certificate store and your provider's timestamp service. The script requires a valid signature and timestamp before packaging. Keep private keys and passwords out of the repository. Verify the extracted executable with `Get-AuthenticodeSignature .\BursaDeck.exe`.
 
 ## License
 
-Original ReelWatch code is distributed under the [MIT License](LICENSE). The Inter fonts retain their [SIL Open Font License](fonts/OFL.txt). Third-party components retain their respective licenses in [NOTICES.txt](NOTICES.txt). No market data rights are granted by the software license.
+Original BursaDeck code is distributed under the [MIT License](LICENSE). The Inter fonts retain their [SIL Open Font License](fonts/OFL.txt). Third-party components retain their respective licenses in [NOTICES.txt](NOTICES.txt). No market data rights are granted by the software license.

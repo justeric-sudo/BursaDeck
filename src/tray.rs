@@ -56,7 +56,7 @@ unsafe fn add(h: HWND) -> bool {
             d.hIcon = LoadIconW(0, IDI_APPLICATION)
         }
     }
-    copy(&mut d.szTip, "ReelWatch • Click to restore");
+    copy(&mut d.szTip, "BursaDeck • Click to restore");
     Shell_NotifyIconW(NIM_ADD, &d) != 0
 }
 unsafe extern "system" fn callback(
@@ -140,11 +140,11 @@ pub fn install(cc: &eframe::CreationContext) -> bool {
     }
 }
 pub fn notify(msg: &str) {
-    send("ReelWatch price alert", msg);
+    send("BursaDeck price alert", msg);
 }
 pub fn test() -> bool {
     send(
-        "ReelWatch developer test",
+        "BursaDeck developer test",
         "Test notification only. No price alert was triggered.",
     )
 }

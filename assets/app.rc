@@ -1,4 +1,4 @@
-101 ICON "ReelWatch.ico"
+101 ICON "BursaDeck.ico"
 
 1 VERSIONINFO
  FILEVERSION @NUMERIC@
@@ -13,11 +13,12 @@ BEGIN
     BEGIN
         BLOCK "040904B0"
         BEGIN
-            VALUE "FileDescription", "ReelWatch Bursa Malaysia monitor\0"
+            VALUE "CompanyName", "Apogee Technology\0"
+            VALUE "FileDescription", "BursaDeck - Malaysian Stock Monitor and Portfolio Dashboard\0"
             VALUE "FileVersion", "@VERSION@\0"
-            VALUE "InternalName", "ReelWatch\0"
-            VALUE "OriginalFilename", "ReelWatch.exe\0"
-            VALUE "ProductName", "ReelWatch\0"
+            VALUE "InternalName", "BursaDeck\0"
+            VALUE "OriginalFilename", "BursaDeck.exe\0"
+            VALUE "ProductName", "BursaDeck\0"
             VALUE "ProductVersion", "@VERSION@\0"
         END
     END

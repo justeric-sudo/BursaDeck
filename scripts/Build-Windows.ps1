@@ -20,11 +20,11 @@ if ($LASTEXITCODE) { throw 'Rust tests failed.' }
 cargo build --locked --release --target $target
 if ($LASTEXITCODE) { throw 'Windows build failed.' }
 $stage = New-Item -ItemType Directory -Path "target/stage-$([guid]::NewGuid())"
-Copy-Item "target/$target/release/reelwatch.exe" "$stage/ReelWatch.exe"
+Copy-Item "target/$target/release/bursadeck.exe" "$stage/BursaDeck.exe"
 Copy-Item README.md,LICENSE,NOTICES.txt -Destination $stage
-$exe = "$stage/ReelWatch.exe"
+$exe = "$stage/BursaDeck.exe"
 $info = (Get-Item $exe).VersionInfo
-if ($info.ProductName -cne 'ReelWatch' -or $info.ProductVersion -cne $version -or $info.FileVersion -cne $version -or $info.OriginalFilename -cne 'ReelWatch.exe') {
+if ($info.ProductName -cne 'BursaDeck' -or $info.ProductVersion -cne $version -or $info.FileVersion -cne $version -or $info.OriginalFilename -cne 'BursaDeck.exe') {
     throw "Unexpected executable metadata $($info.ProductName) $($info.ProductVersion)"
 }
 Write-Host "Verified Windows metadata for $($info.ProductName) $version"
@@ -41,7 +41,7 @@ if ($CertificateThumbprint) {
     $label = 'Signed'
 }
 $out = New-Item -Force -ItemType Directory -Path 'target/dist'
-$name = "ReelWatch-$version-Windows-x64-Portable.zip"
+$name = "BursaDeck-$version-Windows-x64-Portable.zip"
 Compress-Archive -Path "$stage/*" -DestinationPath "$out/$name" -Force
 $hash = (Get-FileHash "$out/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
 "$hash  $name" | Set-Content -Encoding ascii "$out/SHA256SUMS.txt"

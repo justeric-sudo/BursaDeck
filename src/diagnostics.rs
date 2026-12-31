@@ -48,7 +48,7 @@ fn restored() -> String {
 }
 fn probe(folder: &std::path::Path) -> io::Result<()> {
     let f = folder.join(format!(
-        ".reelwatch-check-{}-{}.tmp",
+        ".bursadeck-check-{}-{}.tmp",
         std::process::id(),
         now()
     ));
@@ -56,7 +56,7 @@ fn probe(folder: &std::path::Path) -> io::Result<()> {
         .write(true)
         .create_new(true)
         .open(&f)?;
-    let bytes = b"ReelWatch test";
+    let bytes = b"BursaDeck test";
     let written = file.write_all(bytes).and_then(|_| file.flush());
     drop(file);
     let result = written.and_then(|_| fs::read(&f)).and_then(|v| {
@@ -70,7 +70,7 @@ fn probe(folder: &std::path::Path) -> io::Result<()> {
     result
 }
 fn save(folder: &std::path::Path, report: &str) -> io::Result<String> {
-    let name = format!("ReelWatch-Test-{}.txt", myt(now()).format("%Y%m%d-%H%M%S"));
+    let name = format!("BursaDeck-Test-{}.txt", myt(now()).format("%Y%m%d-%H%M%S"));
     let mut file = fs::OpenOptions::new()
         .create_new(true)
         .write(true)
@@ -213,7 +213,7 @@ impl Panel {
         } else {
             &self.results
         };
-        format!("ReelWatch {} | Windows x64 | OS build {}\nUI started | OpenGL {gl} | UI scale {:.0}%\nInter {} pt | Bold: {}\nTray registered: {} | Tray restore observed: {}\n{results}\nNotification request accepted: {}\nUser saw test notification: {}\nUser restored from tray: {}\nUser reports normal graphics: {}\nUser verified portfolio totals: {}\nUser verified moving averages: {}",
+        format!("BursaDeck {} | Windows x64 | OS build {}\nUI started | OpenGL {gl} | UI scale {:.0}%\nInter {} pt | Bold: {}\nTray registered: {} | Tray restore observed: {}\n{results}\nNotification request accepted: {}\nUser saw test notification: {}\nUser restored from tray: {}\nUser reports normal graphics: {}\nUser verified portfolio totals: {}\nUser verified moving averages: {}",
 env!("CARGO_PKG_VERSION"),build(),scale*100.,self.text.0,answer(Some(self.text.1)),answer(Some(registered())),restored(),answer(self.sent),answer(self.seen),answer(self.tray_answer),answer(self.graphics),answer(self.portfolio),answer(self.overlays))
     }
     pub fn show(&mut self, ctx: &Context, limited: bool, hide: bool) {
@@ -242,7 +242,7 @@ env!("CARGO_PKG_VERSION"),build(),scale*100.,self.text.0,answer(Some(self.text.1
 ui.spacing_mut().item_spacing=vec2(10.,9.);ui.spacing_mut().button_padding=vec2(12.,7.);
 ui.horizontal_wrapped(|ui|{
 ui.heading("Developer test");
-if ui.button("Back to ReelWatch").clicked(){self.visible=false}
+if ui.button("Back to BursaDeck").clicked(){self.visible=false}
 });
 ui.separator();
 ScrollArea::vertical().show(ui,|ui|{
@@ -262,7 +262,7 @@ if ui.button("Test tray restore").clicked(){
     self.tray_answer=None;
     ctx.send_viewport_cmd(ViewportCommand::Minimized(true));
 }
-ui.label("Click the ReelWatch icon in the Windows system tray to return.");
+ui.label("Click the BursaDeck icon in the Windows system tray to return.");
 });}
 else{ui.label("Tray restore test unavailable. Check the tray setting and registration.");}
 question(ui,"Does the window look correct?",&mut self.graphics);

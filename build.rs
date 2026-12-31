@@ -1,6 +1,6 @@
 use std::{env, path::PathBuf, process::Command};
 fn main() {
-    println!("cargo:rerun-if-changed=assets/ReelWatch.ico");
+    println!("cargo:rerun-if-changed=assets/BursaDeck.ico");
     println!("cargo:rerun-if-changed=assets/app.rc");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
@@ -11,7 +11,7 @@ fn main() {
     let version = env!("CARGO_PKG_VERSION");
     let (base, build) = version.split_once("-beta.").unwrap_or((version, "0"));
     let numeric = format!("{},{}", base.replace('.', ","), build);
-    let resource = out.join("reelwatch.rc");
+    let resource = out.join("bursadeck.rc");
     let template = include_str!("assets/app.rc")
         .replace("@VERSION@", version)
         .replace("@NUMERIC@", &numeric)

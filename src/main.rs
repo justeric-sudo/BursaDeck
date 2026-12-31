@@ -33,12 +33,12 @@ fn main() {
             eframe::Error::Winit(_) | eframe::Error::WinitEventLoop(_) => "Windows window creation",
             _ => "app setup",
         };
-        let text=format!("ReelWatch {} could not start. Failure during {stage}. Windows build {}.\nShare this message for troubleshooting.\0",env!("CARGO_PKG_VERSION"),diagnostics::build());
+        let text=format!("BursaDeck {} could not start. Failure during {stage}. Windows build {}.\nShare this message for troubleshooting.\0",env!("CARGO_PKG_VERSION"),diagnostics::build());
         unsafe {
             MessageBoxW(
                 0,
                 text.encode_utf16().collect::<Vec<_>>().as_ptr(),
-                "ReelWatch startup\0"
+                "BursaDeck startup\0"
                     .encode_utf16()
                     .collect::<Vec<_>>()
                     .as_ptr(),

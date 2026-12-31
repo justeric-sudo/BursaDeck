@@ -255,9 +255,9 @@ impl App {
 ui.spacing_mut().item_spacing=vec2(9.,8.);ui.spacing_mut().button_padding=vec2(11.,7.);
 let compact=ui.available_width()<1180.;
 let mut brand=|ui:&mut Ui|{
-let logo=self.logo.get_or_insert_with(||ctx.load_texture("ReelWatch",ColorImage::from_rgba_unmultiplied([128,128],include_bytes!("../assets/ReelWatch.rgba")),TextureOptions::LINEAR));
+let logo=self.logo.get_or_insert_with(||ctx.load_texture("BursaDeck",ColorImage::from_rgba_unmultiplied([128,128],include_bytes!("../assets/BursaDeck.rgba")),TextureOptions::LINEAR));
 ui.image((logo.id(),vec2(32.,32.)));
-ui.label(RichText::new("ReelWatch").size(24.).strong().color(accent));
+ui.label(RichText::new("BursaDeck").size(24.).strong().color(accent));
 ui.add_space(14.);
 };
 let tabs=|ui:&mut Ui,page:&mut usize|{
@@ -268,7 +268,7 @@ brand(ui);
 if !compact{tabs(ui,&mut self.page)}
 
 ui.with_layout(Layout::right_to_left(Align::Center),|ui|{
-if ui.add(Button::new(RichText::new("Exit").strong().color(if light{Color32::from_rgb(147,29,49)}else{Color32::from_rgb(255,161,171)})).min_size(vec2(60.,30.))).on_hover_text("Quit ReelWatch and stop monitoring").clicked(){ctx.send_viewport_cmd(ViewportCommand::Close);}
+if ui.add(Button::new(RichText::new("Exit").strong().color(if light{Color32::from_rgb(147,29,49)}else{Color32::from_rgb(255,161,171)})).min_size(vec2(60.,30.))).on_hover_text("Quit BursaDeck and stop monitoring").clicked(){ctx.send_viewport_cmd(ViewportCommand::Close);}
 if primary(ui,&s.cfg,if s.busy{"Updating…"}else{"Refresh"})&&!s.busy&&!s.limited{s.force=true}
 if ui.button(if s.paused{"Resume"}else{"Pause"}).clicked(){s.paused=!s.paused;if !s.paused{s.force=true}}
 });});
@@ -400,7 +400,7 @@ self.editor.show(ui,&mut s,&self.selected);
             }
             if ui.button("Export CSV").clicked() {
                 let file = dir().join(format!(
-                    "ReelWatch-{}.csv",
+                    "BursaDeck-{}.csv",
                     myt(now()).format("%Y%m%d-%H%M%S")
                 ));
                 self.notice = match write(file.clone(), csv(s).as_bytes()) {
@@ -1141,7 +1141,7 @@ ui.add(Slider::new(&mut col.width,70.0..=220.).integer().suffix(" px"));
 if ui.add_enabled(i>0,Button::new("Earlier")).clicked(){swap=Some((i,i-1))}
 if ui.add_enabled(i+1<len,Button::new("Later")).clicked(){swap=Some((i,i+1))}
 });});}if let Some((a,b))=swap{c.cols.swap(a,b)}
-if ui.add(Label::new(concat!("ReelWatch ",env!("CARGO_PKG_VERSION"),"   •   Settings, cache and CSV files stay beside the executable.")).sense(Sense::click())).double_clicked(){self.diagnostics.visible=true;}
+if ui.add(Label::new(concat!("BursaDeck ",env!("CARGO_PKG_VERSION"),"   •   Settings, cache and CSV files stay beside the executable.")).sense(Sense::click())).double_clicked(){self.diagnostics.visible=true;}
 });
     }
 }
@@ -1159,7 +1159,7 @@ impl eframe::App for App {
 }
 #[cfg(windows)]
 pub fn run() -> eframe::Result {
-    let rgba = include_bytes!("../assets/ReelWatch.rgba").to_vec();
+    let rgba = include_bytes!("../assets/BursaDeck.rgba").to_vec();
     let opts = eframe::NativeOptions {
         viewport: ViewportBuilder::default()
             .with_inner_size([1370., 805.])
@@ -1172,7 +1172,7 @@ pub fn run() -> eframe::Result {
         ..Default::default()
     };
     eframe::run_native(
-        concat!("ReelWatch ", env!("CARGO_PKG_VERSION"), "  ·  Bursa Malaysia"),
+        concat!("BursaDeck ", env!("CARGO_PKG_VERSION"), "  ·  Bursa Malaysia"),
         opts,
         Box::new(|cc| {
             typography::install(&cc.egui_ctx);

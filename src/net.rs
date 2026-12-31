@@ -33,7 +33,7 @@ fn request(route: &str) -> Result<Vec<u8>, String> {
 pub fn latest() -> Result<String, String> {
     let bytes = get(
         "api.github.com",
-        "/repos/justeric-sudo/ReelWatch-Rust/releases/latest",
+        "/repos/justeric-sudo/BursaDeck/releases/latest",
     )?;
     let v: serde_json::Value = serde_json::from_slice(&bytes).map_err(|_| "Invalid release")?;
     v["tag_name"]
