@@ -147,6 +147,8 @@ fn online(limited: bool) -> String {
 #[derive(Default)]
 pub struct Panel {
     pub text: (u8, bool),
+    pub window: Vec2,
+    pub rows: Option<(usize, usize)>,
     pub font: crate::typography::Typeface,
     pub visible: bool,
     pub gl: Option<(u32, u32)>,
@@ -214,7 +216,10 @@ impl Panel {
         } else {
             &self.results
         };
-        format!("BursaDeck {} | Windows x64 | OS build {}\nUI started | OpenGL {gl} | UI scale {:.0}%\n{} {} pt | Bold: {}\nTray registered: {} | Tray restore observed: {}\n{results}\nNotification request accepted: {}\nUser saw test notification: {}\nUser restored from tray: {}\nUser reports normal graphics: {}\nUser verified portfolio totals: {}\nUser verified moving averages: {}",
+        let rows = self.rows.map(|(n,total)| format!("{n}/{total}")).unwrap_or_else(|| "Not viewed".into());
+        let window = self.window * scale;
+        let layout = format!("Window: {:.0} x {:.0} px | Last dashboard fully visible rows: {rows}", window.x, window.y);
+        format!("BursaDeck {} | Windows x64 | OS build {}\nUI started | OpenGL {gl} | UI scale {:.0}%\n{} {} pt | Bold: {}\n{layout}\nTray registered: {} | Tray restore observed: {}\n{results}\nNotification request accepted: {}\nUser saw test notification: {}\nUser restored from tray: {}\nUser reports normal graphics: {}\nUser verified portfolio totals: {}\nUser verified moving averages: {}",
 env!("CARGO_PKG_VERSION"),build(),scale*100.,self.font.label(),self.text.0,answer(Some(self.text.1)),answer(Some(registered())),restored(),answer(self.sent),answer(self.seen),answer(self.tray_answer),answer(self.graphics),answer(self.portfolio),answer(self.overlays))
     }
     pub fn show(&mut self, ctx: &Context, limited: bool, hide: bool) {
@@ -263,7 +268,7 @@ if ui.button("Test tray restore").clicked(){
     self.tray_answer=None;
     ctx.send_viewport_cmd(ViewportCommand::Minimized(true));
 }
-ui.label("Click the BursaDeck icon in the Windows system tray to return.");
+ui.label("Click the BursaDeck icon in the Windows system tray. Clicking a notification is tracked separately.");
 });}
 else{ui.label("Tray restore test unavailable. Check the tray setting and registration.");}
 question(ui,"Does the window look correct?",&mut self.graphics);
@@ -305,6 +310,13 @@ mod tests {
         fs::remove_file(file).unwrap();
         fs::remove_file(root.join(name)).unwrap();
         fs::remove_dir(root).unwrap();
+    }
+    #[test]
+    fn report_includes_dashboard_measurements() {
+        let panel = Panel { window: vec2(1200., 720.), rows: Some((10, 12)), ..Default::default() };
+        let report = panel.report(1.25);
+        assert!(report.contains("1500 x 900 px"));
+        assert!(report.contains("fully visible rows: 10/12"));
     }
     #[test]
     fn copy_report() {

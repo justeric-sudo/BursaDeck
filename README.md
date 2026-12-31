@@ -1,4 +1,4 @@
-# BursaDeck 0.4.2
+# BursaDeck 0.4.3
 
 **Malaysian Stock Monitor & Portfolio Dashboard** by Apogee Technology
 
@@ -7,6 +7,13 @@ BursaDeck is a portable Windows x64 app built in Rust. Track Bursa Malaysia stoc
 [Download the latest stable build](https://github.com/justeric-sudo/BursaDeck/releases/latest)
 
 BursaDeck is an independent open-source project. Bursa Malaysia Berhad does not sponsor or endorse it and has no affiliation with the project.
+
+## Changes in 0.4.3
+
+- **Fit to Watchlist** centers the window on its current monitor and sizes it for your saved stocks and visible columns. Auto spacing adapts to available height. Choose Compact, Standard or Spacious in Settings for fixed row heights.
+- The last non-minimized, non-maximized window rectangle is saved to `config/window.json` on normal exit. If a monitor is disconnected, the window is moved into the nearest work area. Remove this file with the app closed to reset placement.
+- Double-click a dashboard column divider to fit the displayed values and heading. The chart divider resets its width. Dragging still works.
+- **Ctrl+Shift+D** now reports the client area in pixels, fully visible rows on the last dashboard view, and separate counts for icon, notification and other returns. The latest return is reported independently of your manual answer. For a tray test, use the tray icon itself.
 
 ## Changes in 0.4.2
 
@@ -115,7 +122,7 @@ Pull requests, unchanged versions, downgrades and forced pushes do not publish a
 
 ## Code signing policy
 
-Version 0.4.2 is **unsigned**. The maintainer [justeric-sudo](https://github.com/justeric-sudo) is responsible for authoring, reviewing external changes and approving any future signing requests. Only BursaDeck.exe built from reviewed project source may be submitted. The SignPath Foundation application has been submitted. Signing remains disabled pending approval and configuration.
+Version 0.4.3 is **unsigned**. The maintainer [justeric-sudo](https://github.com/justeric-sudo) is responsible for authoring, reviewing external changes and approving any future signing requests. Only BursaDeck.exe built from reviewed project source may be submitted. The SignPath Foundation application has been submitted. Signing remains disabled pending approval and configuration.
 
 For releases that explicitly confirm a Foundation signature, the following attribution applies. Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 

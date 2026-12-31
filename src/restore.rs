@@ -1,58 +1,72 @@
-// Count only icon activations that bring a hidden or minimized window back.
+// Attribute a return only after Windows reports the window visible.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Source { Icon, Notification, Other }
+
 #[derive(Default)]
 pub struct Tracker {
     hidden: bool,
-    pressed: bool,
-    pending: bool,
+    pressed: Option<std::time::Instant>,
+    pending: Option<Source>,
+    last: Option<Source>,
     hides: u32,
     activations: u32,
     completed: u32,
+    notifications: u32,
     other_returns: u32,
 }
 
 impl Tracker {
     pub fn hide(&mut self) {
-        if !self.hidden {
-            self.hides += 1;
-        }
+        if !self.hidden { self.hides += 1; }
         self.hidden = true;
-        self.pressed = false;
-        self.pending = false;
+        self.pressed = None;
+        self.pending = None;
     }
     pub fn press(&mut self, minimized: bool) {
-        self.pressed = self.hidden || minimized;
+        self.pressed = (self.hidden || minimized).then(std::time::Instant::now);
     }
     pub fn activate(&mut self, minimized: bool) {
         self.activations += 1;
-        self.pending |= self.hidden || minimized || self.pressed;
-        self.pressed = false;
+        let recent = self.pressed.take().is_some_and(|t| t.elapsed().as_secs() < 2);
+        if self.hidden || minimized {
+            self.pending.get_or_insert(Source::Icon);
+        } else if recent && self.last == Some(Source::Other) {
+            // Windows can make the window visible between button-down and button-up.
+            self.other_returns -= 1;
+            self.completed += 1;
+            self.last = Some(Source::Icon);
+        }
+    }
+    pub fn notification(&mut self, minimized: bool) {
+        self.pressed = None;
+        if self.hidden || minimized {
+            self.pending.get_or_insert(Source::Notification);
+        }
     }
     pub fn visible(&mut self) {
-        if self.pending {
-            self.completed += 1;
-        } else if self.hidden {
-            self.other_returns += 1;
+        if !self.hidden && self.pending.is_none() { return; }
+        let source = self.pending.take().unwrap_or(Source::Other);
+        match source {
+            Source::Icon => self.completed += 1,
+            Source::Notification => self.notifications += 1,
+            Source::Other => self.other_returns += 1,
         }
-        self.pending = false;
+        self.last = Some(source);
         self.hidden = false;
     }
     pub fn summary(&self) -> String {
-        let result = if self.pending {
-            "Waiting for window"
-        } else if self.hidden {
-            "Waiting for tray click"
-        } else if self.completed > 0 {
-            "Yes"
-        } else if self.other_returns > 0 {
-            "Window returned without confirmed tray click"
-        } else if self.activations > 0 {
-            "Window already visible"
-        } else {
-            "Not tested"
+        let result = match (self.pending, self.hidden, self.last) {
+            (Some(_), _, _) => "Waiting for window",
+            (_, true, _) => "Waiting for tray click",
+            (_, _, Some(Source::Icon)) => "Yes (tray icon)",
+            (_, _, Some(Source::Notification)) => "Notification click",
+            (_, _, Some(Source::Other)) => "Other return (source unconfirmed)",
+            _ if self.activations > 0 => "Window already visible",
+            _ => "Not tested",
         };
         format!(
-            "{result}\nTray hides: {} | Icon activations: {} | Confirmed restores: {}",
-            self.hides, self.activations, self.completed
+            "{result}\nTray hides: {} | Icon activations: {} | Confirmed restores: {}\nNotification restores: {} | Other returns: {}",
+            self.hides, self.activations, self.completed, self.notifications, self.other_returns
         )
     }
 }
@@ -89,6 +103,23 @@ mod tests {
         t.activate(false);
         t.visible();
         assert_eq!(t.completed, 1);
+        assert_eq!(t.other_returns, 0);
+    }
+    #[test]
+    fn counts_distinct_sources_and_reports_latest() {
+        let mut t = Tracker::default();
+        t.hide();
+        t.activate(true);
+        t.visible();
+        t.hide();
+        t.notification(true);
+        t.visible();
+        t.visible();
+        assert!(t.summary().starts_with("Notification click"));
+        t.hide();
+        t.visible();
+        assert!(t.summary().starts_with("Other return"));
+        assert_eq!((t.completed, t.notifications, t.other_returns), (1, 1, 1));
     }
     #[test]
     fn other_return_does_not_arm_visible_click() {

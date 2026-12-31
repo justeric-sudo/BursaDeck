@@ -25,6 +25,7 @@ pub fn summary() -> String {
 static WINDOW: AtomicIsize = AtomicIsize::new(0);
 static RESTART: AtomicU32 = AtomicU32::new(0);
 pub static HIDE: AtomicBool = AtomicBool::new(true);
+const KEY_SELECT: u32 = NIN_SELECT | 1;
 const MSG: u32 = WM_APP + 404;
 fn copy(dst: &mut [u16], s: &str) {
     let n = dst.len() - 1;
@@ -75,9 +76,11 @@ unsafe extern "system" fn callback(
         }
         if matches!(
             event,
-            WM_LBUTTONUP | WM_RBUTTONUP | NIN_SELECT | NIN_BALLOONUSERCLICK
+            WM_LBUTTONUP | WM_RBUTTONUP | NIN_SELECT | KEY_SELECT | NIN_BALLOONUSERCLICK
         ) {
-            if event != NIN_BALLOONUSERCLICK {
+            if event == NIN_BALLOONUSERCLICK {
+                TRACKER.with_borrow_mut(|t| t.notification(away));
+            } else {
                 TRACKER.with_borrow_mut(|t| t.activate(away));
             }
             ShowWindow(h, SW_RESTORE);

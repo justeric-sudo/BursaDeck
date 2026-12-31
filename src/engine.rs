@@ -106,6 +106,7 @@ pub struct Config {
     pub seconds: u64,
     pub light: bool,
     pub text_size: u8,
+    pub row_spacing: u8,
     pub font: crate::typography::Typeface,
     pub chart: crate::chart::Mode,
     pub bold_text: bool,
@@ -158,7 +159,7 @@ impl Default for Config {
     fn default() -> Self {
         Self{
 positions:Default::default(),averages:[false;3],updates:true,sunway_added:true,stocks:LIST.iter().map(|&(s,n)|Stock{code:s.into(),name:n.into()}).collect(),
-alerts:vec![],seconds:30,light:false,font:Default::default(),text_size:15,chart:crate::chart::Mode::Line,bold_text:false,legacy_style:0,palette:0,top:false,minimize:true,
+alerts:vec![],seconds:30,light:false,font:Default::default(),text_size:15,row_spacing:0,chart:crate::chart::Mode::Line,bold_text:false,legacy_style:0,palette:0,top:false,minimize:true,
 cols:(0..HEAD.len()).map(|id|Column{id,width:if id==3||id==8{104.}else{86.},visible:!matches!(id,11|12)}).collect(),
 holidays:"2026-12-25 2027-01-01 2027-01-22 2027-02-01 2027-02-08 2027-02-24 2027-03-10 2027-03-11 2027-05-17 2027-05-20 2027-06-07 2027-06-08 2027-08-16 2027-08-31 2027-09-16 2027-10-28".into()
 }
@@ -249,6 +250,7 @@ impl State {
             c.positions
                 .retain(|code, p| p.valid() && c.stocks.iter().any(|x| x.code == *code));
             let theme_changed = c.upgrade_theme();
+            if c.row_spacing > 3 { c.row_spacing = 0; }
             c.text_size = c.text_size.clamp(14, 18);
             let interval = refresh_interval(c.seconds);
             let migrated = c.seconds != interval;

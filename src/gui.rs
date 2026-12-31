@@ -17,53 +17,129 @@ fn normal_row(size: f32) -> f32 {
     46. + (size - 15.) * 2.
 }
 
-fn row_pitch(height: f32, size: f32) -> f32 {
+fn row_pitch(height: f32, c: &Config) -> f32 {
+    let size = c.text_size as f32;
+    match c.row_spacing {
+        1 => return size + 14.,
+        2 => return normal_row(size),
+        3 => return normal_row(size) + 10.,
+        _ => {}
+    }
     // Reserve room for the floating horizontal scrollbar on narrow screens.
-    ((height - HEADER - 14.) / LIST.len() as f32).floor()
+    ((height - HEADER - 14.) / c.stocks.len().max(LIST.len()) as f32).floor()
         .clamp(size + 12., normal_row(size))
 }
 
 fn launch_size(c: &Config, available: Vec2) -> Vec2 {
     let size = c.text_size as f32;
     let width = (table_metrics(c).2 + 54.).max(1370.);
-    let height = 286. + (size - 15.) * 6. + HEADER + normal_row(size) * LIST.len() as f32;
+    let height = 286. + (size - 15.) * 6. + HEADER + row_pitch(f32::MAX, c) * c.stocks.len().max(4) as f32;
     vec2(width.min(available.x), height.min(available.y))
 }
 
+#[derive(Clone, Copy, Serialize, Deserialize)]
+struct Placement {
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+}
+impl Placement {
+    fn inside(self, area: Self) -> Self {
+        let width = self.width.clamp(1, area.width);
+        let height = self.height.clamp(1, area.height);
+        Self {
+            x: self.x.clamp(area.x, area.x + (area.width - width)),
+            y: self.y.clamp(area.y, area.y + (area.height - height)),
+            width, height,
+        }
+    }
+}
+
 #[cfg(windows)]
-fn fit_window(cc: &eframe::CreationContext<'_>, cfg: &Config) {
+mod window {
+    use super::*;
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use windows_sys::Win32::{
-        Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST},
+        Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MonitorFromRect, MONITORINFO, MONITOR_DEFAULTTONEAREST},
         UI::{HiDpi::GetDpiForWindow, WindowsAndMessaging::*},
+        Foundation::RECT,
     };
-    let Ok(handle) = cc.window_handle() else { return };
-    let RawWindowHandle::Win32(win) = handle.as_raw() else { return };
-    let hwnd = win.hwnd.get();
-    // Measure native decorations in device pixels on the actual launch monitor.
-    unsafe {
-        let monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-        let mut info: MONITORINFO = std::mem::zeroed();
-        info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
-        let mut outer = std::mem::zeroed();
-        let mut client = std::mem::zeroed();
-        if GetMonitorInfoW(monitor, &mut info) == 0 || GetWindowRect(hwnd, &mut outer) == 0
-            || GetClientRect(hwnd, &mut client) == 0 || IsZoomed(hwnd) != 0 {
-            return;
+    const FILE: &str = "config/window.json";
+
+    #[derive(Default)]
+    pub struct Window {
+        hwnd: isize,
+        last: Option<Placement>,
+    }
+    impl Window {
+        pub fn open(cc: &eframe::CreationContext<'_>, cfg: &Config) -> Self {
+            let Ok(handle) = cc.window_handle() else { return Self::default() };
+            let RawWindowHandle::Win32(win) = handle.as_raw() else { return Self::default() };
+            let mut window = Self { hwnd: win.hwnd.get(), last: None };
+            let saved = std::fs::read(dir().join(FILE)).ok()
+                .and_then(|b| serde_json::from_slice::<Placement>(&b).ok())
+                .filter(|p| (320..=65536).contains(&p.width) && (240..=65536).contains(&p.height));
+            window.place(cfg, saved);
+            window
         }
-        let work = info.rcWork;
-        let w = work.right - work.left;
-        let h = work.bottom - work.top;
-        let border_x = outer.right - outer.left - client.right;
-        let border_y = outer.bottom - outer.top - client.bottom;
-        let scale = GetDpiForWindow(hwnd) as f32 / 96.;
-        if scale <= 0. || w <= border_x || h <= border_y { return; }
-        let room = vec2((w - border_x) as f32, (h - border_y) as f32) / scale;
-        let target = launch_size(cfg, room) * scale;
-        let width = (target.x.round() as i32 + border_x).min(w);
-        let height = (target.y.round() as i32 + border_y).min(h);
-        SetWindowPos(hwnd, 0, work.left + (w - width) / 2, work.top + (h - height) / 2,
-            width, height, SWP_NOACTIVATE | SWP_NOZORDER);
+        pub fn capture(&mut self) {
+            let h = self.hwnd;
+            unsafe {
+                if h == 0 || IsWindowVisible(h) == 0 || IsZoomed(h) != 0 || IsIconic(h) != 0 { return; }
+                let mut r: RECT = std::mem::zeroed();
+                if GetWindowRect(h, &mut r) != 0 && r.right > r.left && r.bottom > r.top {
+                    self.last = Some(Placement { x: r.left, y: r.top, width: r.right-r.left, height: r.bottom-r.top });
+                }
+            }
+        }
+        pub(super) fn place(&mut self, cfg: &Config, saved: Option<Placement>) {
+            let h = self.hwnd;
+            if h == 0 { return; }
+            unsafe {
+                if IsZoomed(h) != 0 { ShowWindow(h, SW_RESTORE); }
+                let monitor = if let Some(p) = saved {
+                    let rect = RECT { left: p.x, top: p.y, right: p.x.saturating_add(p.width), bottom: p.y.saturating_add(p.height) };
+                    MonitorFromRect(&rect, MONITOR_DEFAULTTONEAREST)
+                } else {
+                    MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST)
+                };
+                let mut info: MONITORINFO = std::mem::zeroed();
+                info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+                let mut outer = std::mem::zeroed();
+                let mut client = std::mem::zeroed();
+                if GetMonitorInfoW(monitor, &mut info) == 0 || GetWindowRect(h, &mut outer) == 0
+                    || GetClientRect(h, &mut client) == 0 { return; }
+                let work = info.rcWork;
+                let w = work.right - work.left;
+                let height = work.bottom - work.top;
+                let bx = outer.right - outer.left - client.right;
+                let by = outer.bottom - outer.top - client.bottom;
+                let scale = GetDpiForWindow(h) as f32 / 96.;
+                if scale <= 0. || w <= bx || height <= by { return; }
+                let room = vec2((w-bx) as f32, (height-by) as f32) / scale;
+                let target = launch_size(cfg, room) * scale;
+                let tw = target.x.round() as i32 + bx;
+                let th = target.y.round() as i32 + by;
+                let mut p = saved.unwrap_or(Placement {
+                    x: work.left + (w-tw)/2, y: work.top + (height-th)/2, width: tw, height: th,
+                });
+                p.width = p.width.max((680. * scale).ceil() as i32 + bx);
+                p.height = p.height.max((420. * scale).ceil() as i32 + by);
+                let p = p.inside(Placement { x: work.left, y: work.top, width: w, height });
+                SetWindowPos(h, 0, p.x, p.y, p.width, p.height, SWP_NOACTIVATE | SWP_NOZORDER);
+            }
+            self.capture();
+        }
+    }
+    impl Drop for Window {
+        fn drop(&mut self) {
+            if let Some(p) = self.last {
+                if let Ok(data) = serde_json::to_vec(&p) {
+                    let _ = crate::engine::write(dir().join(FILE), &data);
+                }
+            }
+        }
     }
 }
 
@@ -225,6 +301,9 @@ struct App {
     notice: String,
     resize: Option<(usize, f32)>,
     tray: bool,
+    fit_requested: bool,
+    #[cfg(windows)]
+    window: window::Window,
 }
 impl App {
     fn new(state: Shared) -> Self {
@@ -251,6 +330,9 @@ impl App {
             notice: String::new(),
             resize: None,
             tray: false,
+            fit_requested: false,
+            #[cfg(windows)]
+            window: Default::default(),
         }
     }
     fn frame(&mut self, ctx: &Context) {
@@ -300,6 +382,7 @@ impl App {
         if self.diagnostics.visible {
             let limited = s.limited;
             let hide = s.cfg.minimize;
+            self.diagnostics.window = ctx.screen_rect().size();
             self.diagnostics.font = s.cfg.font;
             self.diagnostics.text = (s.cfg.text_size, s.cfg.bold_text);
             drop(s);
@@ -469,6 +552,9 @@ self.editor.show(ui,&mut s,&self.selected);
             {
                 s.cfg.chart = s.cfg.chart.next();
             }
+            if ui.button("Fit to Watchlist").on_hover_text("Resize and center on this monitor").clicked() {
+                self.fit_requested = true;
+            }
             if ui.button("Columns").clicked() {
                 self.page = 4
             }
@@ -510,9 +596,10 @@ self.editor.show(ui,&mut s,&self.selected);
         let font = typography::face(bold, size);
         let number_font = s.cfg.font.numbers(bold, size);
         let (name_width, scale, width) = table_metrics(&s.cfg);
-        let row_height = row_pitch(ui.available_height(), size);
+        let row_height = row_pitch(ui.available_height(), &s.cfg);
         let single_line = row_height < size * 2. + 11.;
         let mult = (avail / width).max(1.);
+        let mut visible = 0;
         ScrollArea::both()
             .id_salt("watchlist_grid")
             .auto_shrink([false, false])
@@ -586,9 +673,27 @@ self.editor.show(ui,&mut s,&self.selected);
                         .interact(
                             Rect::from_center_size(pos2(end - 2., head.center().y), vec2(8., 24.)),
                             ui.id().with(("resize", id)),
-                            Sense::drag(),
+                            Sense::click_and_drag(),
                         )
-                        .on_hover_cursor(CursorIcon::ResizeHorizontal);
+                        .on_hover_cursor(CursorIcon::ResizeHorizontal)
+                        .on_hover_text("Drag to resize or double-click to fit");
+                    if h.double_clicked() {
+                        let measure = |value: String, font: FontId| {
+                            painter.layout_no_wrap(value, font, text).size().x
+                        };
+                        let title_width = measure(format!("{} ↓", HEAD[id]), typography::face(bold, size - 1.));
+                        let mut widest = title_width;
+                        for stock in &stocks {
+                            let value = match id {
+                                3 => break,
+                                14 => s.cfg.alerts.iter().filter(|a| a.code == stock.code && !a.hit).count().to_string(),
+                                _ => s.rows.get(&stock.code).and_then(|r| r.q.as_deref())
+                                    .map(|q| display(q, id)).unwrap_or_else(|| "—".into()),
+                            };
+                            widest = widest.max(measure(value, number_font.clone()));
+                        }
+                        c.width = if id == 3 { 104. } else { ((widest + 22.) / scale).ceil().clamp(70., 220.) };
+                    }
                     painter.vline(
                         end - 2.,
                         head.y_range().shrink(10.),
@@ -614,6 +719,9 @@ self.editor.show(ui,&mut s,&self.selected);
                         ui.allocate_exact_size(vec2(width * mult, row_height), Sense::click());
                     if !ui.is_rect_visible(r) {
                         continue;
+                    }
+                    if r.top() >= body.top() - 0.5 && r.bottom() <= body.bottom() + 0.5 {
+                        visible += 1;
                     }
                     let bg = ui.visuals().extreme_bg_color;
                     painter.rect_filled(
@@ -771,6 +879,7 @@ self.editor.show(ui,&mut s,&self.selected);
                     ui.label("No matching stocks. Clear the filter or add a stock.");
                 }
             });
+        self.diagnostics.rows = Some((visible, stocks.len()));
     }
     fn picker(&mut self, ui: &mut Ui, s: &State) {
         ComboBox::from_id_salt("stock select")
@@ -1207,6 +1316,12 @@ self.editor.show(ui,&mut s,&self.selected);
         let c = &mut s.cfg;
         ScrollArea::vertical().show(ui,|ui|{
 ui.heading("Preferences");self.updates.settings(ui,c);theme::picker(ui,c);typography::controls(ui,c);
+ui.horizontal_wrapped(|ui|{
+    ui.strong("Row spacing");
+    for (i, title) in ["Auto", "Compact", "Standard", "Spacious"].iter().enumerate() {
+        ui.selectable_value(&mut c.row_spacing, i as u8, *title);
+    }
+});
 ui.horizontal_wrapped(|ui|{ui.strong("Graph style");c.chart.select(ui);});
 ui.separator();
 ui.horizontal_wrapped(|ui|{
@@ -1217,7 +1332,7 @@ ui.collapsing("Market holidays · editable MYT dates",|ui|{
 ui.label("Full closures, YYYY-MM-DD separated by spaces. Includes estimated 2027 dates. Update for special closures and later years.");
 ui.add(TextEdit::multiline(&mut c.holidays).desired_width(f32::INFINITY));});
 ui.separator();ui.horizontal(|ui|{ui.heading("Dashboard columns");if ui.button("Reset columns").clicked(){c.cols=Config::default().cols}});
-ui.label("Drag a header divider to resize. Columns expand to fill available space.");
+ui.label("Drag a header divider to resize or double-click it to fit the contents. Columns expand to fill available space.");
 let mut swap=None;let len=c.cols.len();
 for(i,col)in c.cols.iter_mut().enumerate(){ui.push_id(i,|ui|{ui.horizontal(|ui|{
 ui.add_sized([135.,24.],Checkbox::new(&mut col.visible,HEAD[col.id]));
@@ -1238,7 +1353,16 @@ fn level(ctx: &Context, top: bool) {
 }
 impl eframe::App for App {
     fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
-        self.frame(ctx)
+        self.frame(ctx);
+        #[cfg(windows)]
+        {
+            if std::mem::take(&mut self.fit_requested) {
+                let cfg = self.state.lock().unwrap().cfg.clone();
+                self.window.place(&cfg, None);
+                ctx.request_repaint();
+            }
+            self.window.capture();
+        }
     }
 }
 #[cfg(windows)]
@@ -1261,11 +1385,12 @@ pub fn run() -> eframe::Result {
         Box::new(|cc| {
             let s = State::load();
             typography::install_font(&cc.egui_ctx, s.cfg.font);
-            fit_window(cc, &s.cfg);
+            let window = window::Window::open(cc, &s.cfg);
             level(&cc.egui_ctx, s.cfg.top);
             tray::HIDE.store(s.cfg.minimize, std::sync::atomic::Ordering::SeqCst);
             let state = Arc::new(Mutex::new(s));
             let mut app = App::new(state.clone());
+            app.window = window;
             app.tray = tray::install(cc);
             if state.lock().unwrap().cfg.updates {
                 app.updates.check(cc.egui_ctx.clone());
@@ -1288,6 +1413,32 @@ mod ui_tests {
         parse(raw.to_string().as_bytes(), "8869.KL").unwrap()
     }
     #[test]
+    fn saved_window_stays_inside_current_monitor() {
+        let area = Placement { x: -1600, y: 40, width: 1600, height: 860 };
+        let p = Placement { x: 2400, y: -200, width: 2000, height: 700 }.inside(area);
+        assert_eq!((p.x, p.y, p.width, p.height), (-1600, 40, 1600, 700));
+        let old = Placement { x: -1300, y: 100, width: 1100, height: 620 };
+        let saved: Placement = serde_json::from_slice(&serde_json::to_vec(&old).unwrap()).unwrap();
+        let p = saved.inside(area);
+        assert_eq!((p.x, p.y, p.width, p.height), (-1300, 100, 1100, 620));
+    }
+    #[test]
+    fn row_spacing_and_fit_respect_watchlist_length() {
+        let mut c: Config = serde_json::from_str("{}").unwrap();
+        assert_eq!(c.row_spacing, 0);
+        let room = vec2(1920., 1400.);
+        let original = launch_size(&c, room);
+        c.stocks.push(c.stocks[0].clone());
+        assert!(launch_size(&c, room).y > original.y);
+        for (value, expected) in [(1, 29.), (2, 46.), (3, 56.)] {
+            c.row_spacing = value;
+            assert_eq!(row_pitch(300., &c), expected);
+            let restored: Config = serde_json::from_slice(&serde_json::to_vec(&c).unwrap()).unwrap();
+            assert_eq!(restored.row_spacing, value);
+        }
+        assert_eq!(launch_size(&c, vec2(1024., 640.)), vec2(1024., 640.));
+    }
+    #[test]
     fn default_watchlist_fits_launch_area() {
         for available in [vec2(1904., 990.), vec2(1520., 780.), vec2(1350., 680.), vec2(1264., 640.)] {
             let mut state = State::new();
@@ -1301,6 +1452,7 @@ mod ui_tests {
                 screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
                 ..Default::default()
             }, |ctx| app.frame(ctx));
+            assert_eq!(app.diagnostics.rows, Some((LIST.len(), LIST.len())), "{size:?}");
             for (_, name) in LIST {
                 assert!(out.shapes.iter().any(|s| matches!(&s.shape, Shape::Text(t)
                     if t.galley.text() == name && t.pos.y >= s.clip_rect.top() - 1.
@@ -1383,6 +1535,7 @@ mod ui_tests {
     #[test]
     fn pinned_watchlist() {
         let mut state = State::new();
+        state.cfg.row_spacing = 2;
         // More than twelve stocks are needed to exercise vertical scrolling.
         for i in 0..6 {
             state.cfg.stocks.push(Stock { code: format!("900{i}.KL"), name: format!("Extra{i}") });
