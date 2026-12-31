@@ -147,6 +147,7 @@ fn online(limited: bool) -> String {
 #[derive(Default)]
 pub struct Panel {
     pub text: (u8, bool),
+    pub font: crate::typography::Typeface,
     pub visible: bool,
     pub gl: Option<(u32, u32)>,
     rx: Option<mpsc::Receiver<String>>,
@@ -213,8 +214,8 @@ impl Panel {
         } else {
             &self.results
         };
-        format!("BursaDeck {} | Windows x64 | OS build {}\nUI started | OpenGL {gl} | UI scale {:.0}%\nInter {} pt | Bold: {}\nTray registered: {} | Tray restore observed: {}\n{results}\nNotification request accepted: {}\nUser saw test notification: {}\nUser restored from tray: {}\nUser reports normal graphics: {}\nUser verified portfolio totals: {}\nUser verified moving averages: {}",
-env!("CARGO_PKG_VERSION"),build(),scale*100.,self.text.0,answer(Some(self.text.1)),answer(Some(registered())),restored(),answer(self.sent),answer(self.seen),answer(self.tray_answer),answer(self.graphics),answer(self.portfolio),answer(self.overlays))
+        format!("BursaDeck {} | Windows x64 | OS build {}\nUI started | OpenGL {gl} | UI scale {:.0}%\n{} {} pt | Bold: {}\nTray registered: {} | Tray restore observed: {}\n{results}\nNotification request accepted: {}\nUser saw test notification: {}\nUser restored from tray: {}\nUser reports normal graphics: {}\nUser verified portfolio totals: {}\nUser verified moving averages: {}",
+env!("CARGO_PKG_VERSION"),build(),scale*100.,self.font.label(),self.text.0,answer(Some(self.text.1)),answer(Some(registered())),restored(),answer(self.sent),answer(self.seen),answer(self.tray_answer),answer(self.graphics),answer(self.portfolio),answer(self.overlays))
     }
     pub fn show(&mut self, ctx: &Context, limited: bool, hide: bool) {
         if ctx.input(|i| i.key_pressed(Key::Escape)) {

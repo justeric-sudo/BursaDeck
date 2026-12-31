@@ -1,4 +1,4 @@
-# BursaDeck 0.4.0
+# BursaDeck 0.4.1
 
 **Malaysian Stock Monitor & Portfolio Dashboard** by Apogee Technology
 
@@ -7,6 +7,11 @@ BursaDeck is a portable Windows x64 app built in Rust. Track Bursa Malaysia stoc
 [Download the latest stable build](https://github.com/justeric-sudo/BursaDeck/releases/latest)
 
 BursaDeck is an independent open-source project. Bursa Malaysia Berhad does not sponsor or endorse it and has no affiliation with the project.
+
+## Changes in 0.4.1
+
+- Nunito is the default typeface. In Settings, choose Inter to restore the previous look or Nunito + Inter to use Inter for dashboard figures.
+- The Windows app sizes itself on launch for the 12 default stocks and visible columns. It respects display scaling and taskbar space. Short windows switch to single-line rows. Scroll for oversized lists, wide columns or very small displays. You can still resize the window manually.
 
 ## Upgrading from ReelWatch
 
@@ -53,7 +58,7 @@ The new app icon is embedded. No companion icon file is required. SUNWAY (5211.K
 
 ## Text clarity
 
-Inter Regular and Bold are embedded. The default is Standard (15 points). Settings offers Compact, Standard, Large and Extra large plus a Bold text option. Larger text widens the stock columns. Scroll horizontally to reach remaining columns. Your choices are saved with your existing preferences. The developer report includes the selected text size and bold setting.
+Nunito and Inter Regular and Bold are embedded. The default is Standard (15 points). Settings offers Compact, Standard, Large and Extra large plus a Bold text option. Larger text widens the stock columns. Scroll horizontally to reach remaining columns. Your choices are saved with your existing preferences. The developer report includes the selected text size and bold setting.
 
 ## Hidden developer test
 
@@ -106,7 +111,7 @@ Pull requests, unchanged versions, downgrades and forced pushes do not publish a
 
 ## Code signing policy
 
-Version 0.4.0 is **unsigned**. The maintainer [justeric-sudo](https://github.com/justeric-sudo) is responsible for authoring, reviewing external changes and approving any future signing requests. Only BursaDeck.exe built from reviewed project source may be submitted. The SignPath Foundation application has been submitted. Signing remains disabled pending approval and configuration.
+Version 0.4.1 is **unsigned**. The maintainer [justeric-sudo](https://github.com/justeric-sudo) is responsible for authoring, reviewing external changes and approving any future signing requests. Only BursaDeck.exe built from reviewed project source may be submitted. The SignPath Foundation application has been submitted. Signing remains disabled pending approval and configuration.
 
 For releases that explicitly confirm a Foundation signature, the following attribution applies. Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
@@ -131,4 +136,4 @@ For a signed local build, pass `-CertificateThumbprint` and `-TimestampUrl` with
 
 ## License
 
-Original BursaDeck code is distributed under the [MIT License](LICENSE). The Inter fonts retain their [SIL Open Font License](fonts/OFL.txt). Third-party components retain their respective licenses in [NOTICES.txt](NOTICES.txt). No market data rights are granted by the software license.
+Original BursaDeck code is distributed under the [MIT License](LICENSE). [Nunito](fonts/Nunito-OFL.txt) and [Inter](fonts/OFL.txt) are distributed under the SIL Open Font License. Third-party components retain their respective licenses in [NOTICES.txt](NOTICES.txt). No market data rights are granted by the software license.

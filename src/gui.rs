@@ -3,6 +3,70 @@ use eframe::egui::*;
 use std::sync::mpsc;
 const MINT: Color32 = Color32::from_rgb(64, 222, 178);
 const INK: Color32 = Color32::from_rgb(12, 22, 36);
+const HEADER: f32 = 38.;
+fn table_metrics(c: &Config) -> (f32, f32, f32) {
+    let size = c.text_size as f32;
+    let name = 166. + (size - 15.).max(0.) * 10.;
+    let scale = (size / 15.).max(1.) * if c.bold_text { 1.06 } else { 1. };
+    let width = name + c.cols.iter().filter(|col| col.visible)
+        .map(|col| col.width * scale).sum::<f32>();
+    (name, scale, width)
+}
+
+fn normal_row(size: f32) -> f32 {
+    46. + (size - 15.) * 2.
+}
+
+fn row_pitch(height: f32, size: f32) -> f32 {
+    // Reserve room for the floating horizontal scrollbar on narrow screens.
+    ((height - HEADER - 14.) / LIST.len() as f32).floor()
+        .clamp(size + 12., normal_row(size))
+}
+
+fn launch_size(c: &Config, available: Vec2) -> Vec2 {
+    let size = c.text_size as f32;
+    let width = (table_metrics(c).2 + 54.).max(1370.);
+    let height = 286. + (size - 15.) * 6. + HEADER + normal_row(size) * LIST.len() as f32;
+    vec2(width.min(available.x), height.min(available.y))
+}
+
+#[cfg(windows)]
+fn fit_window(cc: &eframe::CreationContext<'_>, cfg: &Config) {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use windows_sys::Win32::{
+        Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST},
+        UI::{HiDpi::GetDpiForWindow, WindowsAndMessaging::*},
+    };
+    let Ok(handle) = cc.window_handle() else { return };
+    let RawWindowHandle::Win32(win) = handle.as_raw() else { return };
+    let hwnd = win.hwnd.get();
+    // Measure native decorations in device pixels on the actual launch monitor.
+    unsafe {
+        let monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        let mut info: MONITORINFO = std::mem::zeroed();
+        info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+        let mut outer = std::mem::zeroed();
+        let mut client = std::mem::zeroed();
+        if GetMonitorInfoW(monitor, &mut info) == 0 || GetWindowRect(hwnd, &mut outer) == 0
+            || GetClientRect(hwnd, &mut client) == 0 || IsZoomed(hwnd) != 0 {
+            return;
+        }
+        let work = info.rcWork;
+        let w = work.right - work.left;
+        let h = work.bottom - work.top;
+        let border_x = outer.right - outer.left - client.right;
+        let border_y = outer.bottom - outer.top - client.bottom;
+        let scale = GetDpiForWindow(hwnd) as f32 / 96.;
+        if scale <= 0. || w <= border_x || h <= border_y { return; }
+        let room = vec2((w - border_x) as f32, (h - border_y) as f32) / scale;
+        let target = launch_size(cfg, room) * scale;
+        let width = (target.x.round() as i32 + border_x).min(w);
+        let height = (target.y.round() as i32 + border_y).min(h);
+        SetWindowPos(hwnd, 0, work.left + (w - width) / 2, work.top + (h - height) / 2,
+            width, height, SWP_NOACTIVATE | SWP_NOZORDER);
+    }
+}
+
 fn green(light: bool) -> Color32 {
     if light {
         Color32::from_rgb(0, 117, 85)
@@ -236,6 +300,7 @@ impl App {
         if self.diagnostics.visible {
             let limited = s.limited;
             let hide = s.cfg.minimize;
+            self.diagnostics.font = s.cfg.font;
             self.diagnostics.text = (s.cfg.text_size, s.cfg.bold_text);
             drop(s);
             self.diagnostics.show(ctx, limited, hide);
@@ -253,6 +318,10 @@ impl App {
         let status = market(t, &s.cfg);
         CentralPanel::default().frame(Frame::central_panel(&ctx.style()).inner_margin(18)).show(ctx,|ui|{
 ui.spacing_mut().item_spacing=vec2(9.,8.);ui.spacing_mut().button_padding=vec2(11.,7.);
+if self.page == 0 && ui.available_height() < 730. {
+    ui.spacing_mut().item_spacing.y = 4.;
+    ui.spacing_mut().button_padding.y = 4.;
+}
 let compact=ui.available_width()<1180.;
 let mut brand=|ui:&mut Ui|{
 let logo=self.logo.get_or_insert_with(||ctx.load_texture("BursaDeck",ColorImage::from_rgba_unmultiplied([128,128],include_bytes!("../assets/BursaDeck.rgba")),TextureOptions::LINEAR));
@@ -296,6 +365,10 @@ self.editor.show(ui,&mut s,&self.selected);
 },_=>self.settings(ui,&mut s)}
 });
         if old != s.cfg {
+            if old.font != s.cfg.font {
+                typography::install_font(ctx, s.cfg.font);
+                ctx.request_repaint();
+            }
             if old.top != s.cfg.top {
                 level(ctx, s.cfg.top)
             }
@@ -345,13 +418,14 @@ self.editor.show(ui,&mut s,&self.selected);
         }
         let look = chart::Look::new(&s.cfg);
         let narrow = ui.available_width() < 1050.;
+        let tight = ui.available_height() < 640.;
         ui.columns(4, |cols| {
             for (i, u) in cols.iter_mut().enumerate() {
                 Frame::new()
                     .fill(u.visuals().extreme_bg_color)
                     .stroke(theme::card_stroke(&s.cfg))
                     .corner_radius(9)
-                    .inner_margin(14)
+                    .inner_margin(if tight { 5 } else { 14 })
                     .show(u, |ui| {
                         ui.set_width(ui.available_width());
                         ui.horizontal(|ui| {
@@ -364,7 +438,7 @@ self.editor.show(ui,&mut s,&self.selected);
                             );
                             ui.label(
                                 RichText::new(counts[i].to_string())
-                                    .size(27.)
+                                    .font(s.cfg.font.numbers(true, if tight { 21. } else { 27. }))
                                     .strong()
                                     .color(tone([1., -1., 0., 0.][i], s.cfg.light)),
                             );
@@ -434,16 +508,10 @@ self.editor.show(ui,&mut s,&self.selected);
         let size = s.cfg.text_size as f32;
         let bold = s.cfg.bold_text;
         let font = typography::face(bold, size);
-        let name_width = 166. + (size - 15.).max(0.) * 10.;
-        let row_height = 46. + (size - 15.) * 2.;
-        let scale = (size / 15.).max(1.) * if bold { 1.06 } else { 1. };
-        let width = name_width
-            + s.cfg
-                .cols
-                .iter()
-                .filter(|c| c.visible)
-                .map(|c| c.width * scale)
-                .sum::<f32>();
+        let number_font = s.cfg.font.numbers(bold, size);
+        let (name_width, scale, width) = table_metrics(&s.cfg);
+        let row_height = row_pitch(ui.available_height(), size);
+        let single_line = row_height < size * 2. + 11.;
         let mult = (avail / width).max(1.);
         ScrollArea::both()
             .id_salt("watchlist_grid")
@@ -451,7 +519,7 @@ self.editor.show(ui,&mut s,&self.selected);
             .show_viewport(ui, |ui, viewport| {
                 ui.spacing_mut().item_spacing = vec2(0., 0.);
                 // Reserve the header in the scroll extent, but paint and hit-test it at the viewport top.
-                let (slot, _) = ui.allocate_exact_size(vec2(width * mult, 38.), Sense::hover());
+                let (slot, _) = ui.allocate_exact_size(vec2(width * mult, HEADER), Sense::hover());
                 let head = slot.translate(vec2(0., viewport.top()));
                 let pinned = slot.left() + viewport.left();
                 let divider = pinned + name_width * mult;
@@ -596,28 +664,43 @@ self.editor.show(ui,&mut s,&self.selected);
                         Rect::from_min_size(origin, vec2(name_width * mult - 4., row_height))
                             .intersect(ui.clip_rect()),
                     );
-                    first.text(
-                        origin + vec2(10., 5.),
-                        Align2::LEFT_TOP,
-                        item.name.chars().take(16).collect::<String>(),
-                        typography::face(true, size),
-                        text,
-                    );
-                    first.text(
-                        origin + vec2(10., size + 8.),
-                        Align2::LEFT_TOP,
-                        format!("{}   {tag}", item.code),
-                        typography::face(s.cfg.bold_text, s.cfg.text_size as f32 - 1.),
-                        if tag.is_empty() {
-                            if s.cfg.light {
-                                Color32::from_rgb(50, 66, 81)
-                            } else {
-                                Color32::from_rgb(187, 206, 226)
-                            }
+                    if single_line {
+                        let right = pinned + name_width * mult - 10.;
+                        let (label, tint) = if tag.is_empty() {
+                            (item.code.as_str(), text.gamma_multiply(0.85))
                         } else {
-                            color
-                        },
-                    );
+                            (tag, color)
+                        };
+                        let bounds = first.text(pos2(right, r.center().y), Align2::RIGHT_CENTER,
+                            label.chars().take(10).collect::<String>(), s.cfg.font.numbers(bold, size - 2.), tint);
+                        let mut clip = first.clip_rect();
+                        clip.max.x = clip.max.x.min(bounds.left() - 5.);
+                        first.with_clip_rect(clip).text(pos2(pinned + 10., r.center().y),
+                            Align2::LEFT_CENTER, item.name.as_str(), typography::face(true, size), text);
+                    } else {
+                        first.text(
+                            origin + vec2(10., 2.),
+                            Align2::LEFT_TOP,
+                            item.name.chars().take(16).collect::<String>(),
+                            typography::face(true, size),
+                            text,
+                        );
+                        first.text(
+                            origin + vec2(10., size + 5.),
+                            Align2::LEFT_TOP,
+                            format!("{}   {tag}", item.code),
+                            s.cfg.font.numbers(bold, size - 1.),
+                            if tag.is_empty() {
+                                if s.cfg.light {
+                                    Color32::from_rgb(50, 66, 81)
+                                } else {
+                                    Color32::from_rgb(187, 206, 226)
+                                }
+                            } else {
+                                color
+                            },
+                        );
+                    }
                     let mut x = r.left() + name_width * mult;
                     for c in s.cfg.cols.iter().filter(|c| c.visible) {
                         let cell = Rect::from_min_size(
@@ -639,7 +722,7 @@ self.editor.show(ui,&mut s,&self.selected);
                                     });
                                 let plot =
                                     chart::Plot::new(v, v.history.len().saturating_sub(22), look);
-                                plot.paint(&data_painter, cell.shrink2(vec2(9., 10.)), true);
+                                plot.paint(&data_painter, cell.shrink2(vec2(9., if single_line { 5. } else { 10. })), true);
                             }
                             continue;
                         }
@@ -657,7 +740,7 @@ self.editor.show(ui,&mut s,&self.selected);
                             cell.right_center() - vec2(10., 0.),
                             Align2::RIGHT_CENTER,
                             val,
-                            font.clone(),
+                            number_font.clone(),
                             if c.id < 3 { color } else { text },
                         );
                     }
@@ -674,7 +757,7 @@ self.editor.show(ui,&mut s,&self.selected);
                             s.cfg.chart.next().label()
                         )
                     } else {
-                        format!("{}   {}   Click for history", item.code, error)
+                        format!("{}   {}   {}   Click for history", item.name, item.code, tag)
                     };
                     resp.on_hover_cursor(CursorIcon::PointingHand)
                         .on_hover_text(tip);
@@ -1162,8 +1245,8 @@ pub fn run() -> eframe::Result {
     let rgba = include_bytes!("../assets/BursaDeck.rgba").to_vec();
     let opts = eframe::NativeOptions {
         viewport: ViewportBuilder::default()
-            .with_inner_size([1370., 805.])
-            .with_min_inner_size([820., 550.])
+            .with_inner_size([1370., 876.])
+            .with_min_inner_size([680., 420.])
             .with_icon(IconData {
                 rgba,
                 width: 128,
@@ -1175,8 +1258,9 @@ pub fn run() -> eframe::Result {
         concat!("BursaDeck ", env!("CARGO_PKG_VERSION"), "  ·  Bursa Malaysia"),
         opts,
         Box::new(|cc| {
-            typography::install(&cc.egui_ctx);
             let s = State::load();
+            typography::install_font(&cc.egui_ctx, s.cfg.font);
+            fit_window(cc, &s.cfg);
             level(&cc.egui_ctx, s.cfg.top);
             tray::HIDE.store(s.cfg.minimize, std::sync::atomic::Ordering::SeqCst);
             let state = Arc::new(Mutex::new(s));
@@ -1202,6 +1286,50 @@ mod ui_tests {
         let raw = serde_json::json!({"chart":{"result":[{"meta":{"symbol":"8869.KL","currency":"MYR"},"timestamp":[now()-86400,now()],"indicators":{"quote":[{"open":[1,1],"high":[1.03,1.17],"low":[0.99,0.98],"close":[1,1.12]}]}}]}});
         parse(raw.to_string().as_bytes(), "8869.KL").unwrap()
     }
+    #[test]
+    fn default_watchlist_fits_launch_area() {
+        for available in [vec2(1904., 990.), vec2(1520., 780.), vec2(1350., 680.), vec2(1264., 640.)] {
+            let mut state = State::new();
+            state.last = now();
+            let size = launch_size(&state.cfg, available);
+            assert!(size.x <= available.x && size.y <= available.y);
+            let mut app = App::new(Arc::new(Mutex::new(state)));
+            let ctx = Context::default();
+            typography::install(&ctx);
+            let out = ctx.run(RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+                ..Default::default()
+            }, |ctx| app.frame(ctx));
+            for (_, name) in LIST {
+                assert!(out.shapes.iter().any(|s| matches!(&s.shape, Shape::Text(t)
+                    if t.galley.text() == name && t.pos.y >= s.clip_rect.top() - 1.
+                    && t.pos.y + t.galley.size().y <= s.clip_rect.bottom() + 1.
+                    && t.pos.y + t.galley.size().y <= size.y)),
+                    "Stock {name} clipped at {size:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn font_preferences() {
+        use typography::Typeface::*;
+        let mut c: Config = serde_json::from_str("{}").unwrap();
+        assert_eq!(c.font, Nunito);
+        for font in [Nunito, Inter, Mixed] {
+            c.font = font;
+            let restored: Config = serde_json::from_slice(&serde_json::to_vec(&c).unwrap()).unwrap();
+            assert_eq!(restored.font, font);
+            let ctx = Context::default();
+            typography::install_font(&ctx, font);
+            let _ = ctx.run(Default::default(), |ctx| {
+                CentralPanel::default().show(ctx, |ui| {
+                    typography::controls(ui, &mut c);
+                    ui.label(RichText::new("+1.67%").font(font.numbers(true, 15.)));
+                });
+            });
+        }
+    }
+
     #[test]
     fn interval_dropdown() {
         let state = State::new();
@@ -1254,6 +1382,10 @@ mod ui_tests {
     #[test]
     fn pinned_watchlist() {
         let mut state = State::new();
+        // More than twelve stocks are needed to exercise vertical scrolling.
+        for i in 0..6 {
+            state.cfg.stocks.push(Stock { code: format!("900{i}.KL"), name: format!("Extra{i}") });
+        }
         for stock in &state.cfg.stocks {
             state.rows.insert(
                 stock.code.clone(),
