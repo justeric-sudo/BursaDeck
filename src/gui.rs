@@ -605,6 +605,7 @@ self.editor.show(ui,&mut s,&self.selected);
             };
             stocks.sort_by(|a, b| key(a).total_cmp(&key(b)))
         }
+        let sector_color = theme::accent(&s.cfg);
         let lists = &s.cfg.lists;
         if lists.grouped {
             stocks.sort_by(|a,b| lists.sector(&a.code).cmp(lists.sector(&b.code)));
@@ -798,7 +799,7 @@ self.editor.show(ui,&mut s,&self.selected);
                             pos2(name_end+10.,r.center().y),Align2::LEFT_CENTER,sector,
                             typography::face(false,size - 1.),text);
                         if idx == 0 || lists.sector(&stocks[idx-1].code) != sector {
-                            painter.hline(pinned..=body.right(), r.top(), Stroke::new(1.,theme::accent(&s.cfg)));
+                            painter.hline(pinned..=body.right(), r.top(), Stroke::new(1_f32, sector_color));
                         }
                     }
                     let first = painter.with_clip_rect(
