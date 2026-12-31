@@ -6,7 +6,7 @@ const INK: Color32 = Color32::from_rgb(12, 22, 36);
 const HEADER: f32 = 38.;
 fn table_metrics(c: &Config) -> (f32, f32, f32) {
     let size = c.text_size as f32;
-    let name = 166. + (size - 15.).max(0.) * 10.;
+    let name = (if c.lists.grouped { 302. } else { 166. }) + (size - 15.).max(0.) * 10.;
     let scale = (size / 15.).max(1.) * if c.bold_text { 1.06 } else { 1. };
     let width = name + c.cols.iter().filter(|col| col.visible)
         .map(|col| col.width * scale).sum::<f32>();
@@ -224,7 +224,7 @@ fn display(q: &Quote, id: usize) -> String {
 }
 fn csv(s: &State) -> String {
     let mut out="\u{feff}Code,Name,Price,Change,Change %,Prev close,Open,High,Low,Volume,1W,1M,52W high,52W low,Date,Status\r\n".to_string();
-    for x in &s.cfg.stocks {
+    for x in s.cfg.stocks.iter().filter(|x| s.cfg.lists.includes(&x.code)) {
         let mut name = x.name.replace('"', "\"\"");
         if name.trim_start().starts_with(['=', '+', '-', '@']) {
             name.insert(0, '\'')
@@ -279,6 +279,7 @@ fn interval_menu(ui: &mut Ui, c: &mut Config, id: &str) {
 }
 
 struct App {
+    manager: desk::Manager,
     editor: extras::Editor,
     updates: extras::Updates,
     logo: Option<TextureHandle>,
@@ -308,6 +309,7 @@ struct App {
 impl App {
     fn new(state: Shared) -> Self {
         Self {
+            manager: Default::default(),
             editor: Default::default(),
             updates: Default::default(),
             logo: None,
@@ -464,6 +466,16 @@ self.editor.show(ui,&mut s,&self.selected);
         }
         if !ctx.wants_keyboard_input() {
             ctx.input(|i| {
+                if i.modifiers.ctrl && !i.modifiers.alt && !i.modifiers.shift {
+                    for (key, page) in [(Key::Num1,0),(Key::Num2,1),(Key::Num3,5),(Key::Num4,2),(Key::Num5,3),(Key::Num6,4)] {
+                        if i.key_pressed(key) { self.page = page; ctx.request_repaint(); }
+                    }
+                    if i.key_pressed(Key::PageDown) || i.key_pressed(Key::PageUp) {
+                        s.cfg.lists.cycle(i.key_pressed(Key::PageUp));
+                        self.page = 0;
+                        ctx.request_repaint();
+                    }
+                }
                 if i.key_pressed(Key::F5) && !s.busy && !s.limited {
                     s.force = true
                 }
@@ -483,8 +495,9 @@ self.editor.show(ui,&mut s,&self.selected);
         ctx.request_repaint_after(Duration::from_secs(1));
     }
     fn dashboard(&mut self, ui: &mut Ui, s: &mut State) {
-        let mut counts = [0; 4];
-        for x in &s.cfg.stocks {
+        s.cfg.lists.bar(ui);
+        let mut counts = [0usize; 4];
+        for x in s.cfg.stocks.iter().filter(|x| s.cfg.lists.includes(&x.code)) {
             let d = s
                 .rows
                 .get(&x.code)
@@ -536,7 +549,7 @@ self.editor.show(ui,&mut s,&self.selected);
         });
         ui.add_space(6.);
         ui.horizontal_wrapped(|ui| {
-            ui.heading(format!("Watchlist   {}", s.cfg.stocks.len()));
+            ui.heading(format!("Watchlist   {}", counts.iter().sum::<usize>()));
             ui.add(
                 TextEdit::singleline(&mut self.filter)
                     .hint_text("Filter name or code")
@@ -568,6 +581,7 @@ self.editor.show(ui,&mut s,&self.selected);
                     Err(e) => e.to_string(),
                 }
             }
+            ui.checkbox(&mut s.cfg.lists.grouped, "Group by sector").on_hover_text("Set sectors under Watchlist");
             if self.sort != 99 && ui.button("Reset sort").clicked() {
                 self.sort = 99
             }
@@ -577,6 +591,7 @@ self.editor.show(ui,&mut s,&self.selected);
             .cfg
             .stocks
             .iter()
+            .filter(|x| s.cfg.lists.includes(&x.code))
             .filter(|x| x.name.to_uppercase().contains(&f) || x.code.contains(&f))
             .collect();
         if self.sort != 99 {
@@ -590,6 +605,10 @@ self.editor.show(ui,&mut s,&self.selected);
             };
             stocks.sort_by(|a, b| key(a).total_cmp(&key(b)))
         }
+        let lists = &s.cfg.lists;
+        if lists.grouped {
+            stocks.sort_by(|a,b| lists.sector(&a.code).cmp(lists.sector(&b.code)));
+        }
         let avail = ui.available_width();
         let size = s.cfg.text_size as f32;
         let bold = s.cfg.bold_text;
@@ -601,7 +620,7 @@ self.editor.show(ui,&mut s,&self.selected);
         let mult = (avail / width).max(1.);
         let mut visible = 0;
         ScrollArea::both()
-            .id_salt("watchlist_grid")
+            .id_salt(("watchlist_grid", lists.active, lists.grouped))
             .auto_shrink([false, false])
             .show_viewport(ui, |ui, viewport| {
                 ui.spacing_mut().item_spacing = vec2(0., 0.);
@@ -633,6 +652,9 @@ self.editor.show(ui,&mut s,&self.selected);
                     font.clone(),
                     text,
                 );
+                if lists.grouped {
+                    painter.text(pos2(divider - 122.,head.center().y),Align2::LEFT_CENTER,"Sector",font.clone(),text);
+                }
                 let painter = painter.with_clip_rect(columns);
                 ui.set_clip_rect(columns);
                 let mut x = head.left() + name_width * mult;
@@ -768,12 +790,23 @@ self.editor.show(ui,&mut s,&self.selected);
                         Rect::from_min_size(origin + vec2(0., 7.), vec2(3., row_height - 14.)),
                         color,
                     );
+                    let name_end = divider - if lists.grouped { 132. } else { 0. };
+                    if lists.grouped {
+                        let sector = lists.sector(&item.code);
+                        let section = Rect::from_min_max(pos2(name_end,r.top()),pos2(divider,r.bottom()));
+                        painter.with_clip_rect(section.intersect(body)).text(
+                            pos2(name_end+10.,r.center().y),Align2::LEFT_CENTER,sector,
+                            typography::face(false,size - 1.),text);
+                        if idx == 0 || lists.sector(&stocks[idx-1].code) != sector {
+                            painter.hline(pinned..=body.right(), r.top(), Stroke::new(1.,theme::accent(&s.cfg)));
+                        }
+                    }
                     let first = painter.with_clip_rect(
-                        Rect::from_min_size(origin, vec2(name_width * mult - 4., row_height))
+                        Rect::from_min_size(origin, vec2(name_end - pinned - 4., row_height))
                             .intersect(ui.clip_rect()),
                     );
                     if single_line {
-                        let right = pinned + name_width * mult - 10.;
+                        let right = name_end - 10.;
                         let (label, tint) = if tag.is_empty() {
                             (item.code.as_str(), text.gamma_multiply(0.85))
                         } else {
@@ -1070,11 +1103,13 @@ self.editor.show(ui,&mut s,&self.selected);
         }
         if let Some(v) = s.cfg.stocks.iter_mut().find(|v| v.code == self.edit) {
             if v.code != x.code {
+                s.cfg.lists.replace(&v.code, Some(&x.code));
                 s.cfg.alerts.retain(|a| a.code != v.code);
                 s.rows.remove(&v.code);
             }
             *v = x.clone()
         } else {
+            s.cfg.lists.add_active(&x.code);
             s.cfg.stocks.push(x.clone())
         }
         self.selected = x.code;
@@ -1184,10 +1219,12 @@ self.editor.show(ui,&mut s,&self.selected);
             }
             ui.separator();
             ui.heading("Saved stocks");
+            self.manager.manage(ui, &mut s.cfg.lists);
             for x in s.cfg.stocks.clone() {
-                ui.horizontal(|ui| {
-                    ui.add_sized([115., 28.], Label::new(&x.code));
-                    ui.add_sized([190., 28.], Label::new(&x.name).truncate());
+                ui.horizontal_wrapped(|ui| {
+                    ui.add_sized([94., 28.], Label::new(&x.code));
+                    ui.add_sized([130., 28.], Label::new(&x.name).truncate());
+                    s.cfg.lists.membership(ui, &x.code);
                     if ui.button("Edit").clicked() {
                         self.edit = x.code.clone();
                         self.query = x.code.clone();
@@ -1202,6 +1239,7 @@ self.editor.show(ui,&mut s,&self.selected);
                         ui.weak("Held in Portfolio");
                     } else if self.confirm == x.code {
                         if ui.button("Remove stock and alerts").clicked() {
+                            s.cfg.lists.replace(&x.code, None);
                             s.cfg.stocks.retain(|v| v.code != x.code);
                             s.cfg.alerts.retain(|a| a.code != x.code);
                             s.rows.remove(&x.code);
@@ -1306,8 +1344,10 @@ self.editor.show(ui,&mut s,&self.selected);
                 s.cfg.alerts.remove(i);
             }
             ui.separator();
-            ui.heading("This session");
-            for h in &s.log {
+            ui.heading("Alert history");
+            ui.weak("Latest 500 triggers, saved locally in Malaysia time");
+            if s.cfg.history.is_empty() { ui.label("No recorded triggers yet."); }
+            for h in &s.cfg.history {
                 ui.label(h);
             }
         });
@@ -1316,6 +1356,24 @@ self.editor.show(ui,&mut s,&self.selected);
         let c = &mut s.cfg;
         ScrollArea::vertical().show(ui,|ui|{
 ui.heading("Preferences");self.updates.settings(ui,c);theme::picker(ui,c);typography::controls(ui,c);
+if self.manager.backup.show(ui,c) {
+    self.editor = Default::default();
+    self.manager = Default::default();
+    self.edit.clear();
+    self.confirm.clear();
+    self.name.clear();
+    self.query.clear();
+    self.results.clear();
+    self.search = None;
+    self.filter.clear();
+    self.selected.clear();
+    self.target.clear();
+    s.rows.retain(|code,_| c.stocks.iter().any(|x| &x.code==code));
+    s.message.clear();
+    s.force = !s.paused;
+    self.notice = "Backup restored. A safety copy is in backups.".into();
+}
+ui.weak("Ctrl+1–6 opens a page in menu order. Ctrl+Page Up / Page Down switches watchlist tabs.");
 ui.horizontal_wrapped(|ui|{
     ui.strong("Row spacing");
     for (i, title) in ["Auto", "Compact", "Standard", "Spacious"].iter().enumerate() {
@@ -1421,6 +1479,34 @@ mod ui_tests {
         let saved: Placement = serde_json::from_slice(&serde_json::to_vec(&old).unwrap()).unwrap();
         let p = saved.inside(area);
         assert_eq!((p.x, p.y, p.width, p.height), (-1300, 100, 1100, 620));
+    }
+    #[test]
+    fn dashboard_tabs_and_keyboard() {
+        let mut s = State::new();
+        s.cfg.lists = serde_json::from_value(serde_json::json!({
+            "active":1,"tabs":[{"name":"Power","codes":["5347.KL"]}],
+            "grouped":true,"sectors":{"5347.KL":"Utilities"}
+        })).unwrap();
+        assert!(csv(&s).contains("TENAGA"));
+        assert!(!csv(&s).contains("PMETAL"));
+        let mut app=App::new(Arc::new(Mutex::new(s)));
+        let ctx=Context::default();
+        typography::install(&ctx);
+        let out=ctx.run(RawInput {
+            screen_rect:Some(Rect::from_min_size(Pos2::ZERO,vec2(1374.,876.))),
+            ..Default::default()
+        }, |ctx| app.frame(ctx));
+        assert_eq!(app.diagnostics.rows,Some((1,1)));
+        assert!(out.shapes.iter().any(|x| matches!(&x.shape, Shape::Text(t) if t.galley.text()=="Utilities")));
+        let modifiers=Modifiers { ctrl:true, command:true, ..Default::default() };
+        for (key,page) in [(Key::Num3,5),(Key::PageDown,0)] {
+            let _=ctx.run(RawInput {
+                modifiers, events:vec![Event::Key { key,physical_key:None,pressed:true,repeat:false,modifiers }],
+                ..Default::default()
+            }, |ctx| app.frame(ctx));
+            assert_eq!(app.page,page);
+        }
+        assert_eq!(app.state.lock().unwrap().cfg.lists.active,0);
     }
     #[test]
     fn row_spacing_and_fit_respect_watchlist_length() {
@@ -1878,6 +1964,9 @@ mod ui_tests {
         s.cfg.alerts.push(Alert { kind: 2, ..a });
         assert_eq!(s.accept("8869.KL", Ok(q.clone())).len(), 1);
         assert!(s.accept("8869.KL", Ok(q)).is_empty());
+        let saved: Config = serde_json::from_slice(&serde_json::to_vec(&s.cfg).unwrap()).unwrap();
+        assert_eq!(saved.history.len(), 1);
+        assert!(saved.history[0].contains("8869.KL"));
         s.accept("8869.KL", Err("HTTP 429".into()));
         assert!(s.limited && s.rows["8869.KL"].q.is_some());
     }

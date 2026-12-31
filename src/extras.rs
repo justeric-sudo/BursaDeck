@@ -215,6 +215,8 @@ impl Editor {
             ui.label("Choose a watchlist stock above to record your first holding.");
         }
         ScrollArea::both().show(ui, |ui| {
+            desk::overview(ui, s);
+            ui.separator();
             Grid::new("holdings")
                 .striped(true)
                 .spacing([22., 12.])

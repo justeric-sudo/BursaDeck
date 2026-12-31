@@ -96,6 +96,8 @@ pub struct Column {
 #[derive(Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Config {
+    pub lists: crate::desk::Lists,
+    pub history: Vec<String>,
     pub positions: std::collections::BTreeMap<String, crate::extras::Position>,
     pub averages: [bool; 3],
     pub updates: bool,
@@ -158,7 +160,7 @@ impl Config {
 impl Default for Config {
     fn default() -> Self {
         Self{
-positions:Default::default(),averages:[false;3],updates:true,sunway_added:true,stocks:LIST.iter().map(|&(s,n)|Stock{code:s.into(),name:n.into()}).collect(),
+lists:Default::default(),history:vec![],positions:Default::default(),averages:[false;3],updates:true,sunway_added:true,stocks:LIST.iter().map(|&(s,n)|Stock{code:s.into(),name:n.into()}).collect(),
 alerts:vec![],seconds:30,light:false,font:Default::default(),text_size:15,row_spacing:0,chart:crate::chart::Mode::Line,bold_text:false,legacy_style:0,palette:0,top:false,minimize:true,
 cols:(0..HEAD.len()).map(|id|Column{id,width:if id==3||id==8{104.}else{86.},visible:!matches!(id,11|12)}).collect(),
 holidays:"2026-12-25 2027-01-01 2027-01-22 2027-02-01 2027-02-08 2027-02-24 2027-03-10 2027-03-11 2027-05-17 2027-05-20 2027-06-07 2027-06-08 2027-08-16 2027-08-31 2027-09-16 2027-10-28".into()
@@ -223,7 +225,6 @@ pub struct State {
     pub limited: bool,
     pub message: String,
     pub disk: String,
-    pub log: Vec<String>,
     pub last: u64,
 }
 impl State {
@@ -238,7 +239,6 @@ impl State {
             limited: false,
             message: String::new(),
             disk: String::new(),
-            log: vec![],
             last: 0,
         }
     }
@@ -260,6 +260,8 @@ impl State {
             c.stocks
                 .retain(|a| symbol(&a.code).as_ref() == Some(&a.code));
             let updated = c.upgrade_watchlist();
+            c.history.truncate(500);
+            if c.lists.active > c.lists.tabs.len() { c.lists.active = 0; }
             s.cfg = c;
             if updated || recovery || migrated || theme_changed {
                 s.save();
@@ -322,8 +324,8 @@ impl State {
             }
         }
         for h in &hits {
-            self.log
-                .insert(0, format!("{}   {h}", myt(now()).format("%H:%M")));
+            self.cfg.history.insert(0, format!("{} MYT   {h}", myt(now()).format("%d %b %Y %H:%M:%S")));
+            self.cfg.history.truncate(500);
             self.message = h.clone()
         }
         #[cfg(not(test))]

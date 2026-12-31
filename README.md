@@ -1,4 +1,4 @@
-# BursaDeck 0.4.3
+# BursaDeck 0.5.0-beta.1
 
 **Malaysian Stock Monitor & Portfolio Dashboard** by Apogee Technology
 
@@ -7,6 +7,17 @@ BursaDeck is a portable Windows x64 app built in Rust. Track Bursa Malaysia stoc
 [Download the latest stable build](https://github.com/justeric-sudo/BursaDeck/releases/latest)
 
 BursaDeck is an independent open-source project. Bursa Malaysia Berhad does not sponsor or endorse it and has no affiliation with the project.
+
+## Try 0.5.0-beta.1
+
+[Download the beta](https://github.com/justeric-sudo/BursaDeck/releases/tag/v0.5.0-beta.1) in a separate writable folder. Keep the stable 0.4.3 folder intact. With both apps closed, copy the stable config folder into the beta folder to try your existing data.
+
+- **Watchlist** — Under Saved stocks, name a new tab and tick In tab beside its stocks. Use the tab strip to switch, rename or delete a tab. All stocks is the shared list. A stock can appear in several tabs with one set of quotes, alerts and holdings. Removing a stock from All stocks removes its memberships.
+- **Dashboard** — Select a tab to focus the counters and CSV export. Assign sector labels beside saved stocks in Watchlist and turn on Group by sector to group the rows. A column sort applies within each group. Unassigned stocks remain visible.
+- **Portfolio** — The pie chart uses the latest priced holdings, including marked cached or prior values. More than six holdings are shown as the five largest plus a combined slice. Daily P/L uses current shares multiplied by the change from the previous close for the latest refreshed trading date. The date and coverage are shown. Cached rows, prior quotes, older dates and missing previous closes are excluded. This estimate excludes intraday trades, fees and dividends.
+- **Alerts** — The last 500 triggers persist with a Malaysia timestamp even after a rule is removed or rearmed.
+- **Settings → Backup and restore** — Choose Create backup to write a private JSON file in backups beside the executable. Keep a separate copy. To restore, put a BursaDeck backup in that folder, select Find backups, preview a file and confirm. The app saves a safety copy before replacing settings, stocks, tabs, sectors, portfolio, rules and history. Cache and window placement stay local. These files contain unencrypted financial data.
+- **Shortcuts** — Ctrl+1 through Ctrl+6 select Dashboard, Details, Portfolio, Watchlist, Alerts and Settings. Ctrl+Page Up and Ctrl+Page Down cycle watchlist tabs outside text fields.
 
 ## Changes in 0.4.3
 
@@ -95,7 +106,7 @@ Settings offers Dark and Light. Standard choices include Theme default, Ocean bl
 - Click a numeric heading to sort. Drag a divider to resize. In Settings you can hide or reorder columns, enable 52-week high and low, change themes or keep the window on top.
 - Refresh or F5 starts a check. Space pauses or resumes scheduled checks. S cycles percentage sorting. A check in progress finishes after pausing. Automatic refresh defaults to 30 seconds. Choose 15 to 60 seconds in five-second steps at any time of day. A rate limit pauses quote requests for two minutes.
 - Minimize to keep monitoring in the tray. Click the tray icon to restore. Close the window to exit. If tray setup fails, the app keeps normal minimize behavior.
-- In Alerts choose an RM price or daily percentage threshold. Each armed rule fires once on a successful current-day quote meeting the condition, even if it was already met when the rule was created. Rearm it manually. Windows notification settings can suppress banners. The Alerts page lists hits from this session. Alerts require the app to be running and receiving quotes. Moves between checks may be missed.
+- In Alerts choose an RM price or daily percentage threshold. Each armed rule fires once on a successful current-day quote meeting the condition, even if it was already met when the rule was created. Rearm it manually. Windows notification settings can suppress banners. The Alerts page lists the last 500 saved triggers. Alerts require the app to be running and receiving quotes. Moves between checks may be missed.
 
 ## Data and settings
 
@@ -106,7 +117,7 @@ Market status is a clock estimate in Malaysia time, with weekday sessions, lunch
 - Bursa trading manual — https://www.bursamalaysia.com/sites/5d809dcf39fba22790cad230/assets/65e1a47ccd34aaccd96e5ef0/POs_Trading_Manual_v36_4_March_2024.pdf
 - Holiday calendar — https://tradingcalendars.com/calendars/XKLS.TRADE/2027
 
-Settings, watchlist and alert rules are stored together in config/settings.json after changes. Cache data is in cache/prices.json. Export CSV writes the full watchlist beside the executable. Copy the folder to move settings. Close the app before editing files manually. No sample quotes are bundled.
+Settings, watchlist and alert rules are stored together in config/settings.json after changes. Cache data is in cache/prices.json. Export CSV writes the selected tab, including rows hidden by the text filter, beside the executable. Copy the folder to move settings. Close the app before editing files manually. No sample quotes are bundled.
 
 ## Source build and verification
 
@@ -122,7 +133,7 @@ Pull requests, unchanged versions, downgrades and forced pushes do not publish a
 
 ## Code signing policy
 
-Version 0.4.3 is **unsigned**. The maintainer [justeric-sudo](https://github.com/justeric-sudo) is responsible for authoring, reviewing external changes and approving any future signing requests. Only BursaDeck.exe built from reviewed project source may be submitted. The SignPath Foundation application has been submitted. Signing remains disabled pending approval and configuration.
+Version 0.5.0-beta.1 is **unsigned**. The maintainer [justeric-sudo](https://github.com/justeric-sudo) is responsible for authoring, reviewing external changes and approving any future signing requests. Only BursaDeck.exe built from reviewed project source may be submitted. The SignPath Foundation application has been submitted. Signing remains disabled pending approval and configuration.
 
 For releases that explicitly confirm a Foundation signature, the following attribution applies. Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
