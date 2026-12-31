@@ -449,31 +449,17 @@ self.picker(ui,&s);
 self.editor.show(ui,&mut s,&self.selected);
 },_=>self.settings(ui,&mut s)}
 });
-        if old != s.cfg {
-            if old.font != s.cfg.font {
-                typography::install_font(ctx, s.cfg.font);
-                ctx.request_repaint();
-            }
-            if old.top != s.cfg.top {
-                level(ctx, s.cfg.top)
-            }
-            if old.seconds != s.cfg.seconds && !s.limited {
-                s.next = Instant::now() + Duration::from_secs(s.cfg.seconds);
-            }
-            #[cfg(windows)]
-            tray::HIDE.store(s.cfg.minimize, std::sync::atomic::Ordering::SeqCst);
-            s.save();
-        }
         if !ctx.wants_keyboard_input() {
+            let mut repaint = false;
             ctx.input(|i| {
                 if i.modifiers.ctrl && !i.modifiers.alt && !i.modifiers.shift {
                     for (key, page) in [(Key::Num1,0),(Key::Num2,1),(Key::Num3,5),(Key::Num4,2),(Key::Num5,3),(Key::Num6,4)] {
-                        if i.key_pressed(key) { self.page = page; ctx.request_repaint(); }
+                        if i.key_pressed(key) { self.page = page; repaint = true; }
                     }
                     if i.key_pressed(Key::PageDown) || i.key_pressed(Key::PageUp) {
                         s.cfg.lists.cycle(i.key_pressed(Key::PageUp));
                         self.page = 0;
-                        ctx.request_repaint();
+                        repaint = true;
                     }
                 }
                 if i.key_pressed(Key::F5) && !s.busy && !s.limited {
@@ -491,6 +477,22 @@ self.editor.show(ui,&mut s,&self.selected);
                     }
                 }
             });
+            if repaint { ctx.request_repaint(); }
+        }
+        if old != s.cfg {
+            if old.font != s.cfg.font {
+                typography::install_font(ctx, s.cfg.font);
+                ctx.request_repaint();
+            }
+            if old.top != s.cfg.top {
+                level(ctx, s.cfg.top)
+            }
+            if old.seconds != s.cfg.seconds && !s.limited {
+                s.next = Instant::now() + Duration::from_secs(s.cfg.seconds);
+            }
+            #[cfg(windows)]
+            tray::HIDE.store(s.cfg.minimize, std::sync::atomic::Ordering::SeqCst);
+            s.save();
         }
         ctx.request_repaint_after(Duration::from_secs(1));
     }
