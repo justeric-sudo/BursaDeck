@@ -21,6 +21,8 @@ jobs:
       actions: read
     outputs:
       signed: ${{ steps.signing.outputs.required }}
+      package_name: ${{ steps.flat.outputs.package_name }}
+      package_hash: ${{ steps.flat.outputs.package_hash }}
       channel: ${{ steps.plan.outputs.channel }}
     runs-on: windows-2022
     timeout-minutes: 165
@@ -88,10 +90,13 @@ jobs:
           EXPECTED_SIGNER: ${{ vars.SIGNPATH_CERT_THUMBPRINT }}
         shell: pwsh
         run: ./scripts/Complete-SignedPackage.ps1 -Executable target/signpath/BursaDeck.exe -ExpectedThumbprint $env:EXPECTED_SIGNER
+      - name: Verify single-extraction package and stage root files
+        id: flat
+        run: python scripts/portable_zip.py stage
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: windows-portable
-          path: target/dist/*
+          path: target/portable/*
           if-no-files-found: error
           retention-days: 1
   publish:
@@ -111,7 +116,12 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: windows-portable
-          path: target/dist
+          path: target/portable
+      - name: Rebuild release ZIP and verify against tested files
+        env:
+          PACKAGE_NAME: ${{ needs.verify.outputs.package_name }}
+          PACKAGE_HASH: ${{ needs.verify.outputs.package_hash }}
+        run: python scripts/portable_zip.py publish
       - name: Publish a new release
         env:
           CHANNEL: ${{ needs.verify.outputs.channel }}

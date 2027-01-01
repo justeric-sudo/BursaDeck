@@ -53,7 +53,7 @@ Version 0.4.0 introduces the BursaDeck name. Exit ReelWatch completely, includin
 
 ## Start on Windows 10 or 11 x64
 
-Extract the portable ZIP to a writable folder and open BursaDeck.exe. No setup, Python or API key is required. The app uses a graphics driver with OpenGL support. Check the release notes for the signing status of your build. Run one instance per folder. To upgrade from an earlier BursaDeck version, close the old app and replace BursaDeck.exe in the same folder. Keep your config and cache folders.
+Extract the Windows portable ZIP once into a writable folder. Open `BursaDeck.exe` directly beside `LICENSE`, `NOTICES.txt` and `README.md`. The Windows portable release and the `windows-portable` Actions artifact both put these files at the ZIP root. GitHub’s source code ZIP is for developers. No setup, Python or API key is required. The app uses a graphics driver with OpenGL support. Check the release notes for the signing status of your build. Run one instance per folder. To upgrade from an earlier BursaDeck version, close the old app and replace BursaDeck.exe in the same folder. Keep your config and cache folders.
 
 ## Changes in 0.2.8
 
